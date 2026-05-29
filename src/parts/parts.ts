@@ -26,6 +26,7 @@ export interface Variant {
 export const SLOTS: Slot[] = [
   { id: "tail", z: 0, label: "Tail", kind: "required" },
   { id: "body", z: 1, label: "Body", kind: "required" },
+  // z:2 reserved for a future separate "legs" slot
   { id: "head", z: 3, label: "Head", kind: "required" },
   { id: "ears", z: 4, label: "Ears", kind: "required" },
   { id: "eyes", z: 5, label: "Eyes", kind: "required" },
