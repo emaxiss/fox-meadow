@@ -77,7 +77,7 @@ export const useFoxStore = create<FoxState>((set, get) => ({
     try {
       localStorage.setItem(LS_KEY, JSON.stringify(get().config));
     } catch {
-      // storage unavailable — ignore
+      // storage unavailable: ignore
     }
   },
   hydrate: () => {
@@ -86,7 +86,7 @@ export const useFoxStore = create<FoxState>((set, get) => ({
       if (!raw) return;
       set({ config: sanitize(JSON.parse(raw)) });
     } catch {
-      // corrupt data — keep current config
+      // corrupt data: keep current config
     }
   },
 }));
