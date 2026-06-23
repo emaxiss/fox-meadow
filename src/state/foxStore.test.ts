@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useFoxStore, LS_KEY } from "./foxStore";
-import { DEFAULT_CONFIG } from "../parts/parts";
+import { DEFAULT_CONFIG, FOXES } from "../foxes/foxes";
 
 function reset() {
   localStorage.clear();
@@ -14,22 +14,15 @@ describe("foxStore", () => {
     expect(useFoxStore.getState().config).toEqual(DEFAULT_CONFIG);
   });
 
-  it("setVariant changes a required slot", () => {
-    useFoxStore.getState().setVariant("head", "classic");
-    expect(useFoxStore.getState().config.head).toBe("classic");
+  it("selectFox sets a valid fox id", () => {
+    const target = FOXES[FOXES.length - 1].id;
+    useFoxStore.getState().selectFox(target);
+    expect(useFoxStore.getState().config.foxId).toBe(target);
   });
 
-  it("toggleBlush flips blush", () => {
-    const before = useFoxStore.getState().config.blush;
-    useFoxStore.getState().toggleBlush();
-    expect(useFoxStore.getState().config.blush).toBe(!before);
-  });
-
-  it("setAccessory sets and clears optional slots", () => {
-    useFoxStore.getState().setAccessory("neckAccessory", "bandana");
-    expect(useFoxStore.getState().config.neckAccessory).toBe("bandana");
-    useFoxStore.getState().setAccessory("neckAccessory", null);
-    expect(useFoxStore.getState().config.neckAccessory).toBeNull();
+  it("selectFox ignores unknown fox ids", () => {
+    useFoxStore.getState().selectFox("not-a-fox");
+    expect(useFoxStore.getState().config.foxId).toBe(DEFAULT_CONFIG.foxId);
   });
 
   it("setName updates the name", () => {
@@ -37,26 +30,29 @@ describe("foxStore", () => {
     expect(useFoxStore.getState().config.name).toBe("Rusty");
   });
 
-  it("randomize picks valid variants for every required slot", () => {
+  it("randomize picks a valid fox id", () => {
     useFoxStore.getState().randomize();
-    const c = useFoxStore.getState().config;
-    expect(["classic"]).toContain(c.head);
-    expect(["classic"]).toContain(c.ears);
+    const ids = FOXES.map((f) => f.id);
+    expect(ids).toContain(useFoxStore.getState().config.foxId);
   });
 
   it("save writes to localStorage and hydrate restores it", () => {
     useFoxStore.getState().setName("Rusty");
+    const target = FOXES[FOXES.length - 1].id;
+    useFoxStore.getState().selectFox(target);
     useFoxStore.getState().save();
     expect(localStorage.getItem(LS_KEY)).toContain("Rusty");
     useFoxStore.setState({ config: { ...DEFAULT_CONFIG } });
     useFoxStore.getState().hydrate();
     expect(useFoxStore.getState().config.name).toBe("Rusty");
+    expect(useFoxStore.getState().config.foxId).toBe(target);
   });
 
-  it("hydrate falls back to defaults for invalid stored variant", () => {
-    localStorage.setItem(LS_KEY, JSON.stringify({ ...DEFAULT_CONFIG, head: "does-not-exist" }));
+  it("hydrate falls back to defaults for invalid stored foxId", () => {
+    localStorage.setItem(LS_KEY, JSON.stringify({ foxId: "does-not-exist", name: "x" }));
     useFoxStore.getState().hydrate();
-    expect(useFoxStore.getState().config.head).toBe(DEFAULT_CONFIG.head);
+    expect(useFoxStore.getState().config.foxId).toBe(DEFAULT_CONFIG.foxId);
+    expect(useFoxStore.getState().config.name).toBe("x");
   });
 
   it("hydrate with no stored data keeps defaults", () => {
@@ -87,16 +83,9 @@ describe("foxStore", () => {
   });
 
   it("hydrate falls back to defaults for wrong-typed fields", () => {
-    localStorage.setItem(
-      LS_KEY,
-      JSON.stringify({ blush: "yes", head: 123, neckAccessory: 5, ears: true }),
-    );
+    localStorage.setItem(LS_KEY, JSON.stringify({ foxId: 123, name: 99 }));
     useFoxStore.getState().hydrate();
-    const c = useFoxStore.getState().config;
-    expect(c.blush).toBe(true);
-    expect(c.head).toBe("classic");
-    expect(c.neckAccessory).toBeNull();
-    expect(c.ears).toBe("classic");
+    expect(useFoxStore.getState().config).toEqual(DEFAULT_CONFIG);
   });
 
   it("hydrate drops unknown keys", () => {
@@ -106,24 +95,6 @@ describe("foxStore", () => {
     );
     useFoxStore.getState().hydrate();
     expect(useFoxStore.getState().config).toEqual(DEFAULT_CONFIG);
-  });
-
-  it("hydrate accepts a valid optional accessory string", () => {
-    localStorage.setItem(
-      LS_KEY,
-      JSON.stringify({ ...DEFAULT_CONFIG, neckAccessory: "bandana" }),
-    );
-    useFoxStore.getState().hydrate();
-    expect(useFoxStore.getState().config.neckAccessory).toBe("bandana");
-  });
-
-  it("hydrate rejects an invalid optional accessory string", () => {
-    localStorage.setItem(
-      LS_KEY,
-      JSON.stringify({ ...DEFAULT_CONFIG, neckAccessory: "does-not-exist" }),
-    );
-    useFoxStore.getState().hydrate();
-    expect(useFoxStore.getState().config.neckAccessory).toBeNull();
   });
 
   it("save does not throw when localStorage.setItem throws", () => {

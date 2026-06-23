@@ -1,3 +1,6 @@
+import { Builder } from "./builder/Builder";
+import "./ui/styles.css";
+
 export default function App() {
-  return <div>Create Your Own Fox</div>;
+  return <Builder />;
 }

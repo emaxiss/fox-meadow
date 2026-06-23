@@ -1,37 +1,36 @@
 import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { FoxStage } from "./FoxStage";
-import { DEFAULT_CONFIG } from "../parts/parts";
+import { FOXES, DEFAULT_CONFIG } from "../foxes/foxes";
 
 describe("FoxStage", () => {
-  it("renders one img per active layer (no accessories by default = 6 layers)", () => {
-    const { container } = render(<FoxStage config={{ ...DEFAULT_CONFIG }} />);
-    const imgs = container.querySelectorAll("img");
-    expect(imgs.length).toBe(6);
+  it("renders the selected fox image", () => {
+    render(<FoxStage config={DEFAULT_CONFIG} />);
+    const img = screen.getByRole("img") as HTMLImageElement;
+    expect(img.src).toContain(FOXES[0].src);
   });
 
-  it("omits blush layer when blush is off", () => {
-    const { container } = render(
-      <FoxStage config={{ ...DEFAULT_CONFIG, blush: false }} />,
-    );
-    expect(container.querySelectorAll("img").length).toBe(5);
+  it("renders the last fox when its id is selected", () => {
+    const last = FOXES[FOXES.length - 1];
+    render(<FoxStage config={{ foxId: last.id, name: "" }} />);
+    const img = screen.getByRole("img") as HTMLImageElement;
+    expect(img.src).toContain(last.src);
   });
 
-  it("adds accessory layers when set", () => {
-    const { container } = render(
-      <FoxStage config={{ ...DEFAULT_CONFIG, neckAccessory: "bandana", bodyAccessory: "satchel" }} />,
-    );
-    expect(container.querySelectorAll("img").length).toBe(8);
+  it("does not render an image when foxId is unknown", () => {
+    render(<FoxStage config={{ foxId: "ghost-fox", name: "" }} />);
+    expect(screen.queryByRole("img")).toBeNull();
   });
 
-  it("renders layers sorted by ascending z-order", () => {
+  it("shows the fox name when provided", () => {
+    render(<FoxStage config={{ foxId: FOXES[0].id, name: "Rusty" }} />);
+    expect(screen.getByText("Rusty")).toBeInTheDocument();
+  });
+
+  it("does not render the name element when name is whitespace only", () => {
     const { container } = render(
-      <FoxStage config={{ ...DEFAULT_CONFIG, neckAccessory: "bandana" }} />,
+      <FoxStage config={{ foxId: FOXES[0].id, name: "   " }} />,
     );
-    const zs = Array.from(container.querySelectorAll("img")).map((el) =>
-      Number((el as HTMLElement).style.zIndex),
-    );
-    const sorted = [...zs].sort((a, b) => a - b);
-    expect(zs).toEqual(sorted);
+    expect(container.querySelector(".fox-stage-name")).toBeNull();
   });
 });
