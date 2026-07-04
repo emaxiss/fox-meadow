@@ -1,20 +1,32 @@
 # Create Your Own Fox
 
-A tiny, kid-friendly browser game for picking and naming your very own fox. Tap
-through a set of cute foxes, give yours a name, hit "Surprise me!" for a random
-pick, and save it. Your fox is remembered the next time you open the page.
+A tiny, kid-friendly 2D browser game: build your own fox in the avatar maker,
+then take it for a run in an endless-runner mini-game. Your fox (and your best
+run) is remembered the next time you open the page.
 
 No backend, no login, no install. Open the URL and play. Works on desktop,
 tablet, and phone.
 
 ## How to play
 
+### Avatar maker
+
 1. **Pick a fox** — tap one of the six foxes (Sunny, Scout, Blossom, Dreamer,
    Ranger, Blaze). The big preview updates instantly.
-2. **Name it** — type a name in the "Name your fox!" field (optional).
-3. **Surprise me!** — randomly picks a fox for you.
-4. **Save my fox** — stores your choice in the browser. Reload and it's still
+2. **Fur color** — pick one of six fur colors (Classic, Golden, Cherry, Berry,
+   Ocean, Arctic). Applied as a palette swap over the fox art.
+3. **Scene** — pick a backdrop (Meadow, Sunset, Night, Snow). Used in the
+   preview and in the runner.
+4. **Name it** — type a name in the "Name your fox" field (optional).
+5. **Surprise me!** — randomizes fox, fur, and scene.
+6. **Save my fox** — stores your choice in the browser. Reload and it's still
    there.
+
+### Runner mini-game
+
+Hit **Play!** to take your fox for a run through your chosen scene. Tap, click,
+or press Space/Up to jump over the rocks. The run speeds up over time; distance
+is your score and your best is saved between visits.
 
 ## Tech Stack
 
@@ -23,7 +35,10 @@ tablet, and phone.
 - **localStorage** — persists the saved fox between visits
 - **Vitest + Testing Library** — unit and component tests
 
-The fox art is pre-rendered: each fox is a single PNG in `public/foxes/`.
+The fox art is pre-rendered: each fox is a single transparent PNG in
+`public/foxes/` (the source images had a baked-in checkerboard background that
+was stripped with a flood-fill script). Fur colors are CSS/canvas `filter`
+palette swaps, so they work on every fox without extra art.
 (An earlier design used a layered parts compositor — head/ears/eyes/tail stacked
 as transparent PNGs — but the build was simplified to whole-fox images. )
 
@@ -57,15 +72,20 @@ Open the printed local URL (default [http://localhost:5173](http://localhost:517
 
 ```
 src/
-  App.tsx                  # mounts the Builder
+  App.tsx                  # switches between Builder and RunnerGame
   builder/
-    Builder.tsx            # main screen: stage + controls + save
-    FoxStage.tsx           # renders the selected fox
+    Builder.tsx            # avatar maker: stage + controls + save + play
+    FoxStage.tsx           # renders the selected fox (fur filter + scene)
     FoxPicker.tsx          # the six selectable foxes
+    FurPicker.tsx          # fur color swatches
+    ScenePicker.tsx        # scene backdrop cards
     NameField.tsx          # optional fox name input
-    SurpriseButton.tsx     # randomize the fox
+    SurpriseButton.tsx     # randomize fox + fur + scene
+  runner/
+    engine.ts              # pure runner game logic (tick/jump/collisions)
+    RunnerGame.tsx         # canvas rendering, input, score, best-score UI
   foxes/
-    foxes.ts               # FOXES list + FoxConfig + helpers
+    foxes.ts               # FOXES + FURS + SCENES manifests + FoxConfig
   state/
     foxStore.ts            # Zustand store + localStorage persistence
   ui/styles.css            # shared styles
@@ -75,17 +95,22 @@ public/
 
 ### How state works
 
-`foxStore` (Zustand) holds a `FoxConfig` of `{ foxId, name }`:
+`foxStore` (Zustand) holds a `FoxConfig` of `{ foxId, furId, sceneId, name }`:
 
-- **selectFox / setName** — update the config (selectFox ignores unknown ids)
-- **randomize** — picks a random fox from `FOXES`
+- **selectFox / selectFur / selectScene / setName** — update the config
+  (select* actions ignore unknown ids)
+- **randomize** — picks a random fox, fur, and scene
 - **save** — writes the config to `localStorage` under
   `create-your-own-fox:config`
 - **hydrate** — loads + sanitizes a saved config on startup; corrupt or
-  unknown data falls back to defaults so it never crashes
+  unknown data falls back to defaults so it never crashes (configs saved
+  before fur/scene existed hydrate cleanly with defaults)
 
-`FoxStage` is a pure function of `FoxConfig`, so it can be reused to render the
-same fox elsewhere (e.g. a future mini-game) without duplicating logic.
+The runner keeps its best score under `create-your-own-fox:best`.
+
+The runner's game logic lives in `src/runner/engine.ts` as pure functions
+(`tick`, `jump`, `start`), so physics, spawning, and collisions are unit-tested
+without a canvas.
 
 ## Deployment
 
@@ -96,8 +121,8 @@ static host (or opened locally).
 
 From the original spec, not yet built:
 - Snapshot/download the fox as a PNG
-- An endless-runner mini-game using the chosen fox
-- More foxes / customization
+- More foxes / customization (hats, accessories)
+- Runner extras: coins, double jump, sound effects
 
 ## License
 
