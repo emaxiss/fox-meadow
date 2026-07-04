@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useFoxStore, LS_KEY } from "./foxStore";
-import { DEFAULT_CONFIG, FOXES } from "../foxes/foxes";
+import { DEFAULT_CONFIG, FOXES, FURS, SCENES } from "../foxes/foxes";
 
 function reset() {
   localStorage.clear();
@@ -30,10 +30,28 @@ describe("foxStore", () => {
     expect(useFoxStore.getState().config.name).toBe("Rusty");
   });
 
-  it("randomize picks a valid fox id", () => {
+  it("selectFur sets a valid fur id and ignores unknown ids", () => {
+    const target = FURS[FURS.length - 1].id;
+    useFoxStore.getState().selectFur(target);
+    expect(useFoxStore.getState().config.furId).toBe(target);
+    useFoxStore.getState().selectFur("not-a-fur");
+    expect(useFoxStore.getState().config.furId).toBe(target);
+  });
+
+  it("selectScene sets a valid scene id and ignores unknown ids", () => {
+    const target = SCENES[SCENES.length - 1].id;
+    useFoxStore.getState().selectScene(target);
+    expect(useFoxStore.getState().config.sceneId).toBe(target);
+    useFoxStore.getState().selectScene("not-a-scene");
+    expect(useFoxStore.getState().config.sceneId).toBe(target);
+  });
+
+  it("randomize picks valid fox, fur, and scene ids", () => {
     useFoxStore.getState().randomize();
-    const ids = FOXES.map((f) => f.id);
-    expect(ids).toContain(useFoxStore.getState().config.foxId);
+    const { config } = useFoxStore.getState();
+    expect(FOXES.map((f) => f.id)).toContain(config.foxId);
+    expect(FURS.map((f) => f.id)).toContain(config.furId);
+    expect(SCENES.map((s) => s.id)).toContain(config.sceneId);
   });
 
   it("save writes to localStorage and hydrate restores it", () => {
@@ -53,6 +71,26 @@ describe("foxStore", () => {
     useFoxStore.getState().hydrate();
     expect(useFoxStore.getState().config.foxId).toBe(DEFAULT_CONFIG.foxId);
     expect(useFoxStore.getState().config.name).toBe("x");
+  });
+
+  it("hydrate falls back to defaults for invalid furId and sceneId", () => {
+    localStorage.setItem(
+      LS_KEY,
+      JSON.stringify({ furId: "does-not-exist", sceneId: "nope" }),
+    );
+    useFoxStore.getState().hydrate();
+    expect(useFoxStore.getState().config.furId).toBe(DEFAULT_CONFIG.furId);
+    expect(useFoxStore.getState().config.sceneId).toBe(DEFAULT_CONFIG.sceneId);
+  });
+
+  it("hydrate restores a legacy config without fur/scene fields", () => {
+    localStorage.setItem(LS_KEY, JSON.stringify({ foxId: FOXES[1].id, name: "Old" }));
+    useFoxStore.getState().hydrate();
+    const { config } = useFoxStore.getState();
+    expect(config.foxId).toBe(FOXES[1].id);
+    expect(config.name).toBe("Old");
+    expect(config.furId).toBe(DEFAULT_CONFIG.furId);
+    expect(config.sceneId).toBe(DEFAULT_CONFIG.sceneId);
   });
 
   it("hydrate with no stored data keeps defaults", () => {

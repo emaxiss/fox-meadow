@@ -1,5 +1,14 @@
 import { create } from "zustand";
-import { DEFAULT_CONFIG, FOXES, findFox, type FoxConfig } from "../foxes/foxes";
+import {
+  DEFAULT_CONFIG,
+  FOXES,
+  FURS,
+  SCENES,
+  findFox,
+  findFur,
+  findScene,
+  type FoxConfig,
+} from "../foxes/foxes";
 
 export const LS_KEY = "create-your-own-fox:config";
 
@@ -8,13 +17,21 @@ function sanitize(raw: unknown): FoxConfig {
   if (typeof raw !== "object" || raw === null) return c;
   const r = raw as Record<string, unknown>;
   if (typeof r.foxId === "string" && findFox(r.foxId)) c.foxId = r.foxId;
+  if (typeof r.furId === "string" && findFur(r.furId)) c.furId = r.furId;
+  if (typeof r.sceneId === "string" && findScene(r.sceneId)) c.sceneId = r.sceneId;
   if (typeof r.name === "string") c.name = r.name;
   return c;
+}
+
+function pick<T>(list: T[]): T {
+  return list[Math.floor(Math.random() * list.length)];
 }
 
 interface FoxState {
   config: FoxConfig;
   selectFox: (foxId: string) => void;
+  selectFur: (furId: string) => void;
+  selectScene: (sceneId: string) => void;
   setName: (name: string) => void;
   randomize: () => void;
   save: () => void;
@@ -27,10 +44,23 @@ export const useFoxStore = create<FoxState>((set, get) => ({
     if (!findFox(foxId)) return;
     set((s) => ({ config: { ...s.config, foxId } }));
   },
+  selectFur: (furId) => {
+    if (!findFur(furId)) return;
+    set((s) => ({ config: { ...s.config, furId } }));
+  },
+  selectScene: (sceneId) => {
+    if (!findScene(sceneId)) return;
+    set((s) => ({ config: { ...s.config, sceneId } }));
+  },
   setName: (name) => set((s) => ({ config: { ...s.config, name } })),
   randomize: () =>
     set((s) => ({
-      config: { ...s.config, foxId: FOXES[Math.floor(Math.random() * FOXES.length)].id },
+      config: {
+        ...s.config,
+        foxId: pick(FOXES).id,
+        furId: pick(FURS).id,
+        sceneId: pick(SCENES).id,
+      },
     })),
   save: () => {
     try {
