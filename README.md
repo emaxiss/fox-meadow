@@ -112,6 +112,23 @@ The runner's game logic lives in `src/runner/engine.ts` as pure functions
 (`tick`, `jump`, `start`), so physics, spawning, and collisions are unit-tested
 without a canvas.
 
+## Dev workflow (quick loop)
+
+All development happens on the laptop (`~/dev/personal/create-your-own-fox`),
+working directly on `main` — no PRs or CI for day-to-day iteration.
+
+1. Start the dev server exposed on the network:
+   ```bash
+   npm run dev -- --host
+   ```
+2. Open it from any device on the network (e.g. a phone or tablet):
+   - LAN: `http://<lan-ip>:5173`
+   - Tailscale: `http://<tailscale-ip>:5173` (stable; LAN IP may change with DHCP)
+3. Edit code on the laptop — Vite HMR updates the open page instantly.
+   No push, no build, no test run needed to see changes.
+
+Run `npm test` and `npm run lint` before pushing to GitHub, not on every edit.
+
 ## Deployment
 
 It's a static site. `npm run build` outputs `dist/`, which can be served by any
