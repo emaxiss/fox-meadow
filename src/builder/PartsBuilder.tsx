@@ -10,6 +10,7 @@ import {
   type PartSlot,
 } from "../parts/parts";
 import { FoxAvatar, FACE_VIEWBOX, FULL_VIEWBOX } from "../parts/FoxAvatar";
+import { Stage3D } from "./Stage3D";
 import { NameField } from "./NameField";
 import { SurpriseButton } from "./SurpriseButton";
 
@@ -118,7 +119,7 @@ export function PartsBuilder() {
       <div className="pbuilder-layout">
         <section className="pbuilder-stage-col">
           <div className="pbuilder-stage">
-            <FoxAvatar parts={parts} animate className="stage-fox" />
+            <Stage3D parts={parts} />
             {parts.name && <p className="fox-stage-name">{parts.name}</p>}
           </div>
 
