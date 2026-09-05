@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
 import { ContactShadows, OrbitControls } from "@react-three/drei";
-import { Fox3D } from "../parts/Fox3D";
+import { FoxModel } from "../parts/FoxModel";
 import type { FoxParts } from "../parts/parts";
 
 export function Stage3D({ parts }: { parts: FoxParts }) {
@@ -17,7 +17,7 @@ export function Stage3D({ parts }: { parts: FoxParts }) {
       <directionalLight position={[-4, 3, -3]} intensity={0.5} color="#FFD9B0" />
       <Suspense fallback={null}>
         <group position={[0, -1.45, 0]}>
-          <Fox3D parts={parts} />
+          <FoxModel parts={parts} />
           <ContactShadows
             position={[0, 0.01, 0]}
             opacity={0.32}
