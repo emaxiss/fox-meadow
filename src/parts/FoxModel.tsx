@@ -67,9 +67,8 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
 
   // Part styles → node transforms/visibility.
   // Mesh positions are baked into the geometry (all node transforms are
-  // empty) and the model is z-up locally: x = width, y = depth, z = height.
-  // So every scale/rotation must pivot around the part's own anchor, not the
-  // model origin.
+  // empty), so every scale/rotation must pivot around the part's own anchor,
+  // not the model origin.
   useEffect(() => {
     // GLTFLoader sanitizes node names ("Tail.0" → "Tail0"); try both forms.
     const n = (name: string) =>
@@ -89,41 +88,46 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
       return mesh.userData[key] as THREE.Vector3;
     };
 
-    /** Scale a baked-geometry mesh around its own anchor. */
+    /** Scale a baked-geometry mesh around an anchor (its own by default). */
     const setScale = (
       node: THREE.Object3D | undefined,
       [sx, sy, sz]: [number, number, number],
       zMode: ZMode = "center",
+      anchor?: THREE.Vector3,
     ) => {
       if (!(node instanceof THREE.Mesh)) return;
-      const a = anchorOf(node, zMode);
+      const a = anchor ?? anchorOf(node, zMode);
       node.rotation.set(0, 0, 0);
       node.scale.set(sx, sy, sz);
       node.position.set(a.x * (1 - sx), a.y * (1 - sy), a.z * (1 - sz));
     };
 
-    /** Tilt a baked-geometry mesh sideways around its own base. */
+    /** Tilt a baked-geometry mesh sideways (about the length axis) around its base. */
     const setTilt = (node: THREE.Object3D | undefined, angle: number) => {
       if (!(node instanceof THREE.Mesh)) return;
       const a = anchorOf(node, "min");
       node.scale.set(1, 1, 1);
-      node.rotation.set(0, angle, 0);
+      node.rotation.set(angle, 0, 0);
       const rotated = a.clone().applyEuler(node.rotation);
       node.position.copy(a.clone().sub(rotated));
     };
 
+    // Local axes of this model: x = head-to-tail length (head at -x),
+    // y = fox's left-right (face looks toward -y ≈ the camera), z = height.
+    // Bold scales — subtle ones read as "nothing happened".
+
     // body shape (anchored at the ground so feet stay planted)
     const body = n("Body");
-    if (parts.body === "chunky") setScale(body, [1.28, 1.12, 0.95], "min");
-    else if (parts.body === "tall") setScale(body, [0.9, 0.92, 1.3], "min");
-    else if (parts.body === "bean") setScale(body, [0.94, 0.96, 1.12], "min");
+    if (parts.body === "chunky") setScale(body, [1.1, 1.55, 1.3], "min");
+    else if (parts.body === "tall") setScale(body, [0.9, 0.85, 1.6], "min");
+    else if (parts.body === "bean") setScale(body, [0.95, 0.9, 1.35], "min");
     else setScale(body, [1, 1, 1]);
 
-    // head shape
+    // head shape (face plane is x-z, snout depth is y)
     const head = n("Head");
-    if (parts.head === "chubby") setScale(head, [1.2, 1.05, 0.9]);
-    else if (parts.head === "heart") setScale(head, [1.14, 1, 1.02]);
-    else if (parts.head === "wedge") setScale(head, [1.05, 1.1, 0.95]);
+    if (parts.head === "chubby") setScale(head, [1.4, 1.1, 1.05]);
+    else if (parts.head === "heart") setScale(head, [1.25, 1, 1.25]);
+    else if (parts.head === "wedge") setScale(head, [1.0, 1.4, 0.9]);
     else setScale(head, [1, 1, 1]);
 
     // ears (anchored at their base so they stay attached)
@@ -132,42 +136,50 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
       const inner = n(`InnerEar.${side}`);
       const dir = side === "L" ? 1 : -1;
       if (parts.ears === "big") {
-        setScale(ear, [1.25, 1.15, 1.4], "min");
-        setScale(inner, [1.25, 1.15, 1.4], "min");
+        setScale(ear, [1.25, 1.35, 1.75], "min");
+        setScale(inner, [1.25, 1.35, 1.75], "min");
       } else if (parts.ears === "round") {
-        setScale(ear, [1.25, 1.1, 0.68], "min");
-        setScale(inner, [1.25, 1.1, 0.68], "min");
+        setScale(ear, [1.2, 1.45, 0.5], "min");
+        setScale(inner, [1.2, 1.45, 0.5], "min");
       } else if (parts.ears === "folded") {
-        setTilt(ear, dir * 0.7);
-        setTilt(inner, dir * 0.7);
+        setTilt(ear, dir * 0.95);
+        setTilt(inner, dir * 0.95);
       } else {
         setScale(ear, [1, 1, 1]);
         setScale(inner, [1, 1, 1]);
       }
     }
 
-    // legs: long = slimmer, taller (grows into the body, feet stay planted)
+    // legs: long = slimmer, much taller (grows into the body, feet planted)
     for (const leg of ["FL", "FR", "BL", "BR"]) {
       const l = n(`Leg.${leg}`);
-      if (parts.legs === "long") setScale(l, [0.82, 0.82, 1.35], "min");
+      if (parts.legs === "long") setScale(l, [0.8, 0.8, 1.7], "min");
       else setScale(l, [1, 1, 1]);
     }
     // socks: bigger cream paw "boots"
     for (const paw of ["FL", "FR", "BL", "BR"]) {
       const p = n(`Paw.${paw}`);
-      if (parts.legs === "socks") setScale(p, [1.3, 1.3, 1.45], "min");
+      if (parts.legs === "socks") setScale(p, [1.45, 1.45, 1.7], "min");
       else setScale(p, [1, 1, 1]);
     }
 
-    // tail: 5 segments Tail.0..4 (4 is the pale tip)
+    // tail: 5 segments Tail.0..4 (4 is the pale tip). Styles pivot around the
+    // tail base so the whole tail flattens/shrinks as one piece; the authored
+    // tail curls high, so everything but "curl" takes the curl down.
+    const tail0 = n("Tail.0");
+    const tailBase =
+      tail0 instanceof THREE.Mesh ? anchorOf(tail0, "min") : undefined;
     const segs = [0, 1, 2, 3, 4].map((i) => n(`Tail.${i}`));
     segs.forEach((s, i) => {
       if (!s) return;
       s.visible = true;
-      if (parts.tail === "stub") s.visible = i === 0;
-      else if (parts.tail === "thin") setScale(s, [0.55, 0.55, 0.55]);
-      else if (parts.tail === "curl") setScale(s, [0.8, 0.8, 0.8]);
-      else setScale(s, [1, 1, 1]);
+      if (parts.tail === "stub") {
+        s.visible = i === 0;
+        setScale(s, [1.1, 1.1, 1], "min");
+      } else if (parts.tail === "thin")
+        setScale(s, [0.65, 0.45, 0.4], "min", tailBase);
+      else if (parts.tail === "curl") setScale(s, [1, 1, 1]);
+      else setScale(s, [1.15, 1.6, 0.42], "min", tailBase); // bushy: fuller, much less curl
     });
 
     // fur: fluffy extras
@@ -184,7 +196,7 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
       const pupil = n(`Pupil.${side}`);
       if (parts.eyes === "sleepy") stack.forEach((s) => setScale(s, [1, 1, 0.45]));
       else if (parts.eyes === "happy") stack.forEach((s) => setScale(s, [1, 1, 0.2]));
-      else if (parts.eyes === "sparkle") stack.forEach((s) => setScale(s, [1.15, 1.1, 1.15]));
+      else if (parts.eyes === "sparkle") stack.forEach((s) => setScale(s, [1.35, 1.1, 1.35]));
       else stack.forEach((s) => setScale(s, [1, 1, 1]));
       if (shine) shine.visible = parts.eyes === "round" || parts.eyes === "sparkle";
       if (pupil) pupil.visible = parts.eyes !== "happy";
@@ -192,9 +204,9 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
 
     // nose
     const nose = n("Nose");
-    if (parts.nose === "big") setScale(nose, [1.5, 1.3, 1.4]);
-    else if (parts.nose === "triangle") setScale(nose, [1.25, 1, 1.25]);
-    else if (parts.nose === "heart") setScale(nose, [1.35, 1.1, 1.05]);
+    if (parts.nose === "big") setScale(nose, [1.9, 1.4, 1.8]);
+    else if (parts.nose === "triangle") setScale(nose, [1.45, 1, 1.6]);
+    else if (parts.nose === "heart") setScale(nose, [1.7, 1.2, 1.1]);
     else setScale(nose, [1, 1, 1]);
   }, [nodes, parts]);
 
