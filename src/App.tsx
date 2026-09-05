@@ -1,15 +1,8 @@
-import { useState } from "react";
-import { Builder } from "./builder/Builder";
-import { RunnerGame } from "./runner/RunnerGame";
-import { useFoxStore } from "./state/foxStore";
+import { PartsBuilder } from "./builder/PartsBuilder";
 import "./ui/styles.css";
 
+// Runner is temporarily unplugged while the builder moves to procedural
+// SVG parts; it will be ported to render the parts fox next.
 export default function App() {
-  const [screen, setScreen] = useState<"builder" | "runner">("builder");
-  const config = useFoxStore((s) => s.config);
-
-  if (screen === "runner") {
-    return <RunnerGame config={config} onExit={() => setScreen("builder")} />;
-  }
-  return <Builder onPlay={() => setScreen("runner")} />;
+  return <PartsBuilder />;
 }

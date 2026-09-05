@@ -1,0 +1,238 @@
+/** Parts-based fox: every option is procedural SVG, no image assets. */
+
+export interface PartOption {
+  id: string;
+  label: string;
+}
+
+export const BODY_SHAPES: PartOption[] = [
+  { id: "round", label: "Round" },
+  { id: "bean", label: "Bean" },
+  { id: "chunky", label: "Chunky" },
+  { id: "tall", label: "Tall" },
+];
+
+export const HEAD_SHAPES: PartOption[] = [
+  { id: "round", label: "Round" },
+  { id: "wedge", label: "Wedge" },
+  { id: "chubby", label: "Chubby" },
+  { id: "heart", label: "Heart" },
+];
+
+export const LEG_STYLES: PartOption[] = [
+  { id: "stubby", label: "Stubby" },
+  { id: "long", label: "Long" },
+  { id: "socks", label: "Socks" },
+];
+
+export const TAIL_STYLES: PartOption[] = [
+  { id: "bushy", label: "Bushy" },
+  { id: "curl", label: "Curly" },
+  { id: "thin", label: "Wispy" },
+  { id: "stub", label: "Puff" },
+];
+
+export const FUR_STYLES: PartOption[] = [
+  { id: "fluffy", label: "Fluffy" },
+  { id: "smooth", label: "Smooth" },
+];
+
+export const EYE_STYLES: PartOption[] = [
+  { id: "round", label: "Round" },
+  { id: "happy", label: "Happy" },
+  { id: "sparkle", label: "Sparkle" },
+  { id: "sleepy", label: "Sleepy" },
+];
+
+export const EAR_STYLES: PartOption[] = [
+  { id: "pointy", label: "Pointy" },
+  { id: "big", label: "Big" },
+  { id: "round", label: "Round" },
+  { id: "folded", label: "Folded" },
+];
+
+export const MOUTH_STYLES: PartOption[] = [
+  { id: "smile", label: "Smile" },
+  { id: "open", label: "Laugh" },
+  { id: "tongue", label: "Tongue" },
+  { id: "cat", label: "Kitty" },
+];
+
+export const NOSE_STYLES: PartOption[] = [
+  { id: "button", label: "Button" },
+  { id: "triangle", label: "Triangle" },
+  { id: "heart", label: "Heart" },
+  { id: "big", label: "Boop" },
+];
+
+export interface FurColor {
+  id: string;
+  label: string;
+  /** main coat */
+  main: string;
+  /** darker shade: ear tips, paws, tail base accents */
+  shade: string;
+}
+
+export const FUR_COLORS: FurColor[] = [
+  { id: "classic", label: "Classic", main: "#F08A3C", shade: "#C75E1E" },
+  { id: "golden", label: "Golden", main: "#F2B441", shade: "#CE8A1B" },
+  { id: "cherry", label: "Cherry", main: "#E25A48", shade: "#B23A2C" },
+  { id: "berry", label: "Berry", main: "#9D6BD1", shade: "#7647A8" },
+  { id: "ocean", label: "Ocean", main: "#4E9AD6", shade: "#2F6FA6" },
+  { id: "arctic", label: "Arctic", main: "#E7E1D6", shade: "#B9AE9D" },
+];
+
+export interface BellyColor {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export const BELLY_COLORS: BellyColor[] = [
+  { id: "cream", label: "Cream", color: "#FFF3E0" },
+  { id: "snow", label: "Snow", color: "#FFFFFF" },
+  { id: "peach", label: "Peach", color: "#FFD9BE" },
+  { id: "smoke", label: "Smoke", color: "#E9E4EA" },
+];
+
+export interface EyeColor {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export const EYE_COLORS: EyeColor[] = [
+  { id: "cocoa", label: "Cocoa", color: "#4A2E1A" },
+  { id: "amber", label: "Amber", color: "#B4681B" },
+  { id: "forest", label: "Forest", color: "#3E7A4A" },
+  { id: "sky", label: "Sky", color: "#3D7FBF" },
+  { id: "violet", label: "Violet", color: "#7B55B5" },
+];
+
+export interface FoxParts {
+  body: string;
+  head: string;
+  legs: string;
+  tail: string;
+  fur: string;
+  eyes: string;
+  ears: string;
+  mouth: string;
+  nose: string;
+  furColor: string;
+  bellyColor: string;
+  eyeColor: string;
+  name: string;
+}
+
+export type PartSlot = Exclude<keyof FoxParts, "name">;
+
+/** Option list per slot — the single source of truth for validation + random. */
+export const SLOT_OPTIONS: Record<PartSlot, PartOption[]> = {
+  body: BODY_SHAPES,
+  head: HEAD_SHAPES,
+  legs: LEG_STYLES,
+  tail: TAIL_STYLES,
+  fur: FUR_STYLES,
+  eyes: EYE_STYLES,
+  ears: EAR_STYLES,
+  mouth: MOUTH_STYLES,
+  nose: NOSE_STYLES,
+  furColor: FUR_COLORS,
+  bellyColor: BELLY_COLORS,
+  eyeColor: EYE_COLORS,
+};
+
+export const DEFAULT_PARTS: FoxParts = {
+  body: "round",
+  head: "wedge",
+  legs: "stubby",
+  tail: "bushy",
+  fur: "fluffy",
+  eyes: "round",
+  ears: "pointy",
+  mouth: "smile",
+  nose: "button",
+  furColor: "classic",
+  bellyColor: "cream",
+  eyeColor: "cocoa",
+  name: "",
+};
+
+export function isValidOption(slot: PartSlot, id: string): boolean {
+  return SLOT_OPTIONS[slot].some((o) => o.id === id);
+}
+
+export function sanitizeParts(raw: unknown): FoxParts {
+  const p: FoxParts = { ...DEFAULT_PARTS };
+  if (typeof raw !== "object" || raw === null) return p;
+  const r = raw as Record<string, unknown>;
+  for (const slot of Object.keys(SLOT_OPTIONS) as PartSlot[]) {
+    const v = r[slot];
+    if (typeof v === "string" && isValidOption(slot, v)) p[slot] = v;
+  }
+  if (typeof r.name === "string") p.name = r.name;
+  return p;
+}
+
+export function randomParts(name: string): FoxParts {
+  const p = { ...DEFAULT_PARTS, name };
+  for (const slot of Object.keys(SLOT_OPTIONS) as PartSlot[]) {
+    const opts = SLOT_OPTIONS[slot];
+    p[slot] = opts[Math.floor(Math.random() * opts.length)].id;
+  }
+  return p;
+}
+
+export function findFurColor(id: string): FurColor {
+  return FUR_COLORS.find((f) => f.id === id) ?? FUR_COLORS[0];
+}
+
+export function findBellyColor(id: string): BellyColor {
+  return BELLY_COLORS.find((b) => b.id === id) ?? BELLY_COLORS[0];
+}
+
+export function findEyeColor(id: string): EyeColor {
+  return EYE_COLORS.find((e) => e.id === id) ?? EYE_COLORS[0];
+}
+
+/** Builder page modules: shown as tabs, each lists its slots in order. */
+export interface BuilderModule {
+  id: string;
+  label: string;
+  slots: { slot: PartSlot; label: string }[];
+}
+
+export const MODULES: BuilderModule[] = [
+  {
+    id: "body",
+    label: "Body",
+    slots: [
+      { slot: "body", label: "Body shape" },
+      { slot: "head", label: "Head shape" },
+      { slot: "legs", label: "Legs" },
+      { slot: "tail", label: "Tail" },
+      { slot: "fur", label: "Fur" },
+    ],
+  },
+  {
+    id: "face",
+    label: "Face",
+    slots: [
+      { slot: "eyes", label: "Eyes" },
+      { slot: "ears", label: "Ears" },
+      { slot: "mouth", label: "Mouth" },
+      { slot: "nose", label: "Nose" },
+    ],
+  },
+  {
+    id: "colors",
+    label: "Colors",
+    slots: [
+      { slot: "furColor", label: "Fur color" },
+      { slot: "bellyColor", label: "Belly color" },
+      { slot: "eyeColor", label: "Eye color" },
+    ],
+  },
+];
