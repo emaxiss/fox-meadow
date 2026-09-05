@@ -1,0 +1,14 @@
+services:
+  fox-game:
+    build: .
+    container_name: fox-game
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+    networks:
+      - apps-network
+
+networks:
+  apps-network:
+    name: apps-network
+    external: true

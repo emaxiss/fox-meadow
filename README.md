@@ -117,6 +117,14 @@ without a canvas.
 It's a static site. `npm run build` outputs `dist/`, which can be served by any
 static host (or opened locally).
 
+For self-hosting, a Docker setup is included (multi-stage build, nginx serving
+`dist/` on port 8080):
+
+```bash
+docker compose up -d --build
+# open http://localhost:8080
+```
+
 ## Roadmap (deferred)
 
 From the original spec, not yet built:
