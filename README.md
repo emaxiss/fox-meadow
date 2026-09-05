@@ -1,0 +1,137 @@
+# Create Your Own Fox
+
+A tiny, kid-friendly 2D browser game: build your own fox in the avatar maker,
+then take it for a run in an endless-runner mini-game. Your fox (and your best
+run) is remembered the next time you open the page.
+
+No backend, no login, no install. Open the URL and play. Works on desktop,
+tablet, and phone.
+
+## How to play
+
+### Avatar maker
+
+1. **Pick a fox** — tap one of the six foxes (Sunny, Scout, Blossom, Dreamer,
+   Ranger, Blaze). The big preview updates instantly.
+2. **Fur color** — pick one of six fur colors (Classic, Golden, Cherry, Berry,
+   Ocean, Arctic). Applied as a palette swap over the fox art.
+3. **Scene** — pick a backdrop (Meadow, Sunset, Night, Snow). Used in the
+   preview and in the runner.
+4. **Name it** — type a name in the "Name your fox" field (optional).
+5. **Surprise me!** — randomizes fox, fur, and scene.
+6. **Save my fox** — stores your choice in the browser. Reload and it's still
+   there.
+
+### Runner mini-game
+
+Hit **Play!** to take your fox for a run through your chosen scene. Tap, click,
+or press Space/Up to jump over the rocks. The run speeds up over time; distance
+is your score and your best is saved between visits.
+
+## Tech Stack
+
+- **Vite + React 19 + TypeScript** — single-page app, static build
+- **Zustand** — holds the current fox config (selected fox + name)
+- **localStorage** — persists the saved fox between visits
+- **Vitest + Testing Library** — unit and component tests
+
+The fox art is pre-rendered: each fox is a single transparent PNG in
+`public/foxes/` (the source images had a baked-in checkerboard background that
+was stripped with a flood-fill script). Fur colors are CSS/canvas `filter`
+palette swaps, so they work on every fox without extra art.
+(An earlier design used a layered parts compositor — head/ears/eyes/tail stacked
+as transparent PNGs — but the build was simplified to whole-fox images. )
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 20+
+
+### Setup
+
+```bash
+npm install
+npm run dev
+```
+
+Open the printed local URL (default [http://localhost:5173](http://localhost:5173)).
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Vite dev server with HMR |
+| `npm run build` | Type-check and build the static site to `dist/` |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint` | Run ESLint |
+| `npm test` | Run unit + component tests (Vitest) |
+| `npm run test:watch` | Run tests in watch mode |
+
+## Project Structure
+
+```
+src/
+  App.tsx                  # switches between Builder and RunnerGame
+  builder/
+    Builder.tsx            # avatar maker: stage + controls + save + play
+    FoxStage.tsx           # renders the selected fox (fur filter + scene)
+    FoxPicker.tsx          # the six selectable foxes
+    FurPicker.tsx          # fur color swatches
+    ScenePicker.tsx        # scene backdrop cards
+    NameField.tsx          # optional fox name input
+    SurpriseButton.tsx     # randomize fox + fur + scene
+  runner/
+    engine.ts              # pure runner game logic (tick/jump/collisions)
+    RunnerGame.tsx         # canvas rendering, input, score, best-score UI
+  foxes/
+    foxes.ts               # FOXES + FURS + SCENES manifests + FoxConfig
+  state/
+    foxStore.ts            # Zustand store + localStorage persistence
+  ui/styles.css            # shared styles
+public/
+  foxes/                   # the six fox PNGs (+ favicon)
+```
+
+### How state works
+
+`foxStore` (Zustand) holds a `FoxConfig` of `{ foxId, furId, sceneId, name }`:
+
+- **selectFox / selectFur / selectScene / setName** — update the config
+  (select* actions ignore unknown ids)
+- **randomize** — picks a random fox, fur, and scene
+- **save** — writes the config to `localStorage` under
+  `create-your-own-fox:config`
+- **hydrate** — loads + sanitizes a saved config on startup; corrupt or
+  unknown data falls back to defaults so it never crashes (configs saved
+  before fur/scene existed hydrate cleanly with defaults)
+
+The runner keeps its best score under `create-your-own-fox:best`.
+
+The runner's game logic lives in `src/runner/engine.ts` as pure functions
+(`tick`, `jump`, `start`), so physics, spawning, and collisions are unit-tested
+without a canvas.
+
+## Deployment
+
+It's a static site. `npm run build` outputs `dist/`, which can be served by any
+static host (or opened locally).
+
+For self-hosting, a Docker setup is included (multi-stage build, nginx serving
+`dist/` on port 8080):
+
+```bash
+docker compose up -d --build
+# open http://localhost:8080
+```
+
+## Roadmap (deferred)
+
+From the original spec, not yet built:
+- Snapshot/download the fox as a PNG
+- More foxes / customization (hats, accessories)
+- Runner extras: coins, double jump, sound effects
+
+## License
+
+Private. Not for distribution.
