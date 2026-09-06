@@ -164,6 +164,11 @@ export function PartsBuilder({
                   Play! 🏃
                 </button>
               )}
+              {onGallery && (
+                <button type="button" className="surprise-btn" onClick={onGallery}>
+                  🦊 My foxes{savedCount > 0 ? ` (${savedCount})` : ""}
+                </button>
+              )}
               {savedFlash && (
                 <span className="save-flash" role="status">
                   Saved!
