@@ -1,192 +1,170 @@
 # Create Your Own Fox
 
-A tiny, kid-friendly 2D browser game: build your own fox in the avatar maker,
-then take it for a run in an endless-runner mini-game. Your fox (and your best
-run) is remembered the next time you open the page.
+Build a fox in a 3D avatar maker, then take it for a run in an endless-runner
+mini-game. Your foxes and their best runs are remembered next time you open the
+page.
 
 No backend, no login, no install. Open the URL and play. Works on desktop,
-tablet, and phone.
+tablet and phone.
+
+![The avatar maker](docs/images/builder.png)
+
+## What's in it
+
+**An avatar maker.** A real 3D fox you can orbit, driven by a parts catalogue:
+body, head, legs and tail shapes; eight eye styles; four mouth shapes; blush
+shapes; 14 fur colours with separate palettes for tail, ears, paws and blush.
+The Face tab glides the camera into a head-only close-up for detail work.
+
+**A collection.** Every save adds a new fox rather than overwriting the last, so
+editing one and saving keeps both. The **My foxes** screen lists them as wide
+cards — live 3D, every attribute as a chip, and that fox's own best run.
+
+**A runner.** Your fox, animated with a proper articulated gallop, jumping over
+rocks, stumps, bushes, logs, dug holes and sleeping dogs across four scenes.
+
+![Choosing a run scene](docs/images/runner-scenes.png)
+
+![Mid-jump over a log](docs/images/runner-jump.png)
 
 ## How to play
 
 ### Avatar maker
 
-1. **Pick a fox** — tap one of the six foxes (Sunny, Scout, Blossom, Dreamer,
-   Ranger, Blaze). The big preview updates instantly.
-2. **Fur color** — pick one of six fur colors (Classic, Golden, Cherry, Berry,
-   Ocean, Arctic). Applied as a palette swap over the fox art.
-3. **Scene** — pick a backdrop (Meadow, Sunset, Night, Snow). Used in the
-   preview and in the runner.
-4. **Name it** — type a name in the "Name your fox" field (optional).
-5. **Surprise me!** — randomizes fox, fur, and scene.
-6. **Save my fox** — stores your choice in the browser. Reload and it's still
-   there.
+Work through the three tabs — **Body**, **Face**, **Colors** — and the preview
+updates live. **Surprise me!** randomises everything. **Save my fox** adds it to
+your collection. **Play!** takes it straight to the runner without saving.
 
-### My foxes
+### Runner
 
-**Save my fox** adds the fox to a collection (localStorage, `src/state/partsStore.ts`).
-Every save is a new fox, so editing a loaded one and saving keeps both; **+ New fox**
-starts from defaults. The **My foxes** screen (`src/builder/FoxGallery.tsx`) lists every saved fox
-as a wide card: a live 3D view (one shared canvas, a drei `View` per card), every attribute as
-chips with colour swatches, the fox's own best run, and Play / Edit / Delete (with an in-app
-confirm dialog). Best runs are stored per fox and recorded on game over or when leaving mid-run.
+Pick where to run — sunny mountains, snowy peaks, desert or rainy valley — then
+**Start running!**
 
-### Runner mini-game
+| Input | Action |
+| --- | --- |
+| Tap / click / `Space` / `W` / `↑` | Jump |
+| `→` (in the air) | Lunge forward |
+| `←` (in the air) | Hold back |
+| `↓` (in the air) | Drop fast |
 
-Hit **Play!** to take your fox for a run. Tap, click, or press Space/Up to jump
-over the rocks. The run speeds up over time; distance is your score and your
-best is saved between visits.
+Distance is your score. The run speeds up as you go, and your best is saved per
+fox.
 
-Pick where to run before starting: sunny mountains, snowy peaks, desert or a
-rainy valley (`src/runner/scenes.ts`), each with its own sky, terrain, treeline
-and weather. The choice is remembered.
+**The dogs.** Bumping a sleeping dog does *not* end the run. It wakes with a
+startled hop and chases you, barking. Every dog you wake joins the pack and they
+never tire — the run ends when they catch you, or when you hit something else.
+Lunging forward in the air buys distance.
 
-Obstacles are rocks, stumps, bushes, fallen logs and dug holes (a hole only
-catches a fox that is on the ground). Bumping a sleeping dog does not end the
-run: it wakes with a startled hop and chases, barking, until it catches the fox
-or the fox hits something else. Every dog you wake joins the pack; lunging
-forward in the air buys distance.
+**Sound** is synthesised in the browser, so nothing is downloaded. Effects are
+always on; music is opt-in via the note button and off by default.
 
-The runner fox is drawn on canvas from the same parts config as the builder
-(`src/runner/foxSprite.ts`) and animated by `src/runner/pose.ts`: a rotary
-gallop with four articulated legs, head bob, tail wag and ear lag on the
-ground; a tuck on takeoff and a gather before landing in the air; a squash on
-impact driven by `sinceLanding` in the engine state.
+## Getting started
 
-## Tech Stack
-
-- **Vite + React 19 + TypeScript** — single-page app, static build
-- **Zustand** — holds the current fox config (selected fox + name)
-- **localStorage** — persists the saved fox between visits
-- **Vitest + Testing Library** — unit and component tests
-
-The fox art is pre-rendered: each fox is a single transparent PNG in
-`public/foxes/` (the source images had a baked-in checkerboard background that
-was stripped with a flood-fill script). Fur colors are CSS/canvas `filter`
-palette swaps, so they work on every fox without extra art.
-(An earlier design used a layered parts compositor — head/ears/eyes/tail stacked
-as transparent PNGs — but the build was simplified to whole-fox images. )
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 20+
-
-### Setup
+Requires Node.js 20+.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the printed local URL (default [http://localhost:5173](http://localhost:5173)).
-
-## Scripts
+Open the printed local URL.
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start the Vite dev server with HMR |
+| `npm run dev` | Vite dev server with HMR |
 | `npm run build` | Type-check and build the static site to `dist/` |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | Run ESLint |
-| `npm test` | Run unit + component tests (Vitest) |
-| `npm run test:watch` | Run tests in watch mode |
+| `npm run preview` | Preview the production build |
+| `npm run lint` | ESLint |
+| `npm test` | Unit + component tests (Vitest) |
+| `npm run test:watch` | Tests in watch mode |
 
-## Project Structure
+## Documentation
+
+| Doc | What's in it |
+| --- | --- |
+| [docs/EVOLUTION.md](docs/EVOLUTION.md) | How the project grew, stage by stage, and where the next stage could go |
+| [docs/MODEL.md](docs/MODEL.md) | The 3D model pipeline, the node/material contract, and the gotchas |
+
+## Tech stack
+
+- **Vite 8 + React 19 + TypeScript** (strict) — single-page app, static build
+- **react-three-fiber v9 + drei v10 + three r185** — the 3D stage and gallery
+- **Zustand** — parts config and the saved-fox collection
+- **Canvas 2D** — the runner, drawn procedurally
+- **WebAudio** — all music and effects, synthesised
+- **localStorage** — persistence, sanitised on read
+- **Vitest + Testing Library** — 113 tests
+
+## Project structure
 
 ```
 src/
-  App.tsx                  # switches between Builder and RunnerGame
+  App.tsx                    # switches between Builder, Gallery and RunnerGame
   builder/
-    Builder.tsx            # avatar maker: stage + controls + save + play
-    FoxStage.tsx           # renders the selected fox (fur filter + scene)
-    FoxPicker.tsx          # the six selectable foxes
-    FurPicker.tsx          # fur color swatches
-    ScenePicker.tsx        # scene backdrop cards
-    NameField.tsx          # optional fox name input
-    SurpriseButton.tsx     # randomize fox + fur + scene
+    PartsBuilder.tsx         # the avatar maker: tabs, controls, save, play
+    Stage3D.tsx              # the 3D stage; camera rig for full/head framing
+    FoxGallery.tsx           # My foxes: 3D cards, attributes, best runs
+    ConfirmDialog.tsx        # in-app confirm modal
+  parts/
+    parts.ts                 # the parts catalogue, palettes and helpers
+    FoxModel.tsx             # drives the GLB: recolour, reshape, build face geometry
+    FoxAvatar.tsx            # flat SVG fox used for option thumbnails
   runner/
-    engine.ts              # pure runner game logic (tick/jump/collisions)
-    RunnerGame.tsx         # canvas rendering, input, score, best-score UI
-  foxes/
-    foxes.ts               # FOXES + FURS + SCENES manifests + FoxConfig
+    engine.ts                # pure game logic: tick, jump, collisions, chasers
+    pose.ts                  # gallop / jump / landing pose solver
+    foxSprite.ts             # draws the fox on canvas from the parts config
+    scenes.ts                # the four run scenes
+    sound.ts                 # synthesised effects and music, separate buses
+    RunnerGame.tsx           # canvas rendering, input, HUD
   state/
-    foxStore.ts            # Zustand store + localStorage persistence
-  ui/styles.css            # shared styles
+    partsStore.ts            # current fox + saved collection + best runs
+  world/                     # parked 3D-world prototype (not wired up)
 public/
-  foxes/                   # the six fox PNGs (+ favicon)
+  models/cartoon_fox.glb     # the fox model (generated — see docs/MODEL.md)
+art/blender/                 # the Blender source and the split script
 ```
 
-### How state works
+### Architecture notes
 
-`foxStore` (Zustand) holds a `FoxConfig` of `{ foxId, furId, sceneId, name }`:
+**Game logic is pure.** `src/runner/engine.ts` is plain functions over a state
+object — `tick`, `jump`, `start` — with no canvas dependency. Physics, spawning
+and collisions are unit-tested directly, which is why the jump arc could be
+retuned repeatedly at low cost.
 
-- **selectFox / selectFur / selectScene / setName** — update the config
-  (select* actions ignore unknown ids)
-- **randomize** — picks a random fox, fur, and scene
-- **save** — writes the config to `localStorage` under
-  `create-your-own-fox:config`
-- **hydrate** — loads + sanitizes a saved config on startup; corrupt or
-  unknown data falls back to defaults so it never crashes (configs saved
-  before fur/scene existed hydrate cleanly with defaults)
+**The 3D model is name-driven.** Parts are found by node name and recoloured by
+material name, both case-sensitive. Read [docs/MODEL.md](docs/MODEL.md) before
+re-exporting.
 
-The runner keeps its best score under `create-your-own-fox:best`.
+**Persisted state is sanitised on read.** Stores hydrate defensively, so a fox
+saved by an older build never crashes a newer one.
 
-The runner's game logic lives in `src/runner/engine.ts` as pure functions
-(`tick`, `jump`, `start`), so physics, spawning, and collisions are unit-tested
-without a canvas.
+**The gallery shares one WebGL context.** Every card renders through a single
+`<Canvas>` using drei's `View`, rather than one context per card.
 
-## Dev workflow (quick loop)
+## Dev workflow
 
-All development happens on the laptop (`~/dev/personal/create-your-own-fox`),
-working directly on `main` — no PRs or CI for day-to-day iteration.
+Development happens on `main` — no PRs or CI for day-to-day iteration.
 
-1. Start the dev server exposed on the network:
-   ```bash
-   npm run dev -- --host
-   ```
-2. Open it from any device on the network (e.g. a phone or tablet):
-   - LAN: `http://<lan-ip>:5173`
-   - Tailscale: `http://<tailscale-ip>:5173` (stable; LAN IP may change with DHCP)
-3. Edit code on the laptop — Vite HMR updates the open page instantly.
-   No push, no build, no test run needed to see changes.
+```bash
+npm run dev -- --host
+```
 
-Run `npm test` and `npm run lint` before pushing to GitHub, not on every edit.
+Then open it from any device on the network (Tailscale `http://<tailscale-ip>:5173`
+is stable; the LAN IP can change with DHCP). Vite HMR updates the open page
+instantly.
+
+Run `npm test` and `npm run lint` before pushing.
 
 ## Deployment
 
-It's a static site. `npm run build` outputs `dist/`, which can be served by any
-static host (or opened locally).
-
-For self-hosting, a Docker setup is included (multi-stage build, nginx serving
-`dist/` on port 8080):
+A static site — `npm run build` outputs `dist/` for any static host. A Docker
+setup is included (multi-stage build, nginx serving `dist/` on port 8080):
 
 ```bash
 docker compose up -d --build
-# open http://localhost:8080
+# http://localhost:8080
 ```
-
-## Roadmap (deferred)
-
-From the original spec, not yet built:
-- Snapshot/download the fox as a PNG
-- More foxes / customization (hats, accessories)
-- Runner extras: coins, double jump, sound effects
 
 ## License
 
 Private. Not for distribution.
-
-## 3D model
-
-The builder loads `public/models/cartoon_fox.glb` (z-up, ~85k tris, 1.6 MB). The
-editable source is `art/blender/cartoon_fox.blend`; `art/blender/sculpt-pass/` holds
-the sculpt it was split from plus its progress renders.
-
-`src/parts/FoxModel.tsx` finds parts by node name and recolours by material name
-(`orange`, `cream`, `brown`, `black`, `white`, `iris`, `pink`). Node transforms are
-empty (geometry is baked), so parts split from one sculpt (`Body`/`Belly`/`Chest`,
-`Head`/`Muzzle`/face pieces, `Ear`/`InnerEar`/`EarTip`) are scaled around a shared
-anchor so they keep moving as one piece. Keep node and material names exact when
-re-exporting from Blender.

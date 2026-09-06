@@ -1,0 +1,80 @@
+# The 3D fox model
+
+Read this before touching anything in `art/blender/`. The app drives the model
+entirely through **node names and material names**, so a re-export that renames
+either one silently breaks customisation with no error.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `public/models/cartoon_fox.glb` | What the app loads. z-up, ~85k tris, 1.6 MB. **Generated — do not hand-edit.** |
+| `art/blender/cartoon_fox.blend` | The editable working file |
+| `art/blender/split_sculpt_fox.py` | Rebuilds the GLB from the sculpt |
+| `art/blender/sculpt-pass/` | The original sculpt plus its progress renders (~53 MB, untracked) |
+
+## Regenerating the GLB
+
+The sculpt is a single merged body mesh painted with vertex colours. The script
+splits it into the app's named parts by colour region and flattens 12 descriptive
+materials down to the 7 the app knows about.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b \
+  art/blender/sculpt-pass/cartoon_fox_sculpt.blend \
+  --python art/blender/split_sculpt_fox.py
+```
+
+Headless is the reliable path. The Blender MCP integration only works when the
+Blender GUI is open with the add-on server started.
+
+### How the split classifies geometry
+
+| Region | Rule |
+| --- | --- |
+| Tail | `y > 0.375` |
+| Legs | `z < 0.21` |
+| Paws | dark (cocoa) vertex colour, assigned to the nearest paw centroid |
+| Belly / tail tip | cream vertex colour |
+
+Blush is **not** recoverable from vertex colour — it shares a gradient with the
+orange-to-cream body blend. It is generated separately as a circle shrink-wrapped
+onto the cheek with `PROJECT` along the y axis.
+
+## The contract
+
+`src/parts/FoxModel.tsx` looks parts up by exact, case-sensitive name.
+
+**Materials (7):** `orange`, `cream`, `brown`, `black`, `white`, `iris`, `pink`
+
+**Nodes:** `Body`, `Head`, `Chest`, `Muzzle`, `Nose`, `Ear.L/R`, `InnerEar.L/R`,
+`EyeWhite.L/R`, `Iris.L/R`, `Pupil.L/R`, `EyeShine.L/R`, `Brow.L/R`,
+`Leg.FL/FR/BL/BR`, `Paw.FL/FR/BL/BR`, `Tail.0`–`Tail.4`, `HairTuft`
+
+**Known deviation:** `Cheek.L/R` do not exist. The cheek tufts are part of `Head`.
+The "smooth" fur option therefore hides only `Chest` and `HairTuft`.
+
+## Gotchas that will bite you
+
+**Axes.** `x` = left/right, `y` = length (head is at `-y`), `z` = up. This is not
+the axis order most three.js code assumes.
+
+**Transforms are baked.** Every node's local transform is empty; the geometry
+carries the position. Two consequences:
+
+1. Parts split from one original mesh (`Body`/`Belly`/`Chest`,
+   `Head`/`Muzzle`/face pieces, `Ear`/`InnerEar`/`EarTip`) must be scaled around
+   a **shared anchor**, or they drift apart instead of moving as one piece.
+2. Per-part style scaling has to *compose* with the head-shape scaling —
+   `setScaleComposed()` exists for exactly this. Applying them independently
+   makes eyes and noses float off the face.
+
+**Generated geometry.** Eyelids, brows, blush shapes and mouths are not in the
+GLB. `FoxModel.tsx` builds them at runtime from the model's own bounding boxes,
+which is why they track head shape correctly. Anything new added to the face
+should be positioned from geometry the same way, never from constants — that
+mistake cost several iterations on the mouth.
+
+**Shared materials.** Tail, ear and paw nodes are given private material clones
+at load time (see `OWN_MATERIAL`) so they can be recoloured independently while
+everything else keeps sharing.
