@@ -197,6 +197,141 @@ function drawObstacle(ctx: CanvasRenderingContext2D, o: Obstacle) {
   }
 }
 
+function drawSun(ctx: CanvasRenderingContext2D) {
+  const glow = ctx.createRadialGradient(660, 70, 10, 660, 70, 90);
+  glow.addColorStop(0, "rgba(255,244,200,0.95)");
+  glow.addColorStop(0.35, "rgba(255,236,170,0.55)");
+  glow.addColorStop(1, "rgba(255,236,170,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(560, -20, 200, 180);
+  ctx.fillStyle = "#FFF1B8";
+  ctx.beginPath();
+  ctx.arc(660, 70, 26, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// peak x-offsets and heights for one repeating range; the range tiles by span
+const FAR_PEAKS = [
+  [0, 120], [70, 168], [150, 132], [230, 190], [310, 150], [380, 176], [450, 128], [530, 196],
+  [610, 146], [690, 184], [770, 138], [850, 162], [930, 130],
+] as const;
+const NEAR_HILLS = [
+  [0, 70], [110, 104], [230, 82], [340, 118], [470, 90], [580, 112], [700, 78], [820, 108], [930, 84],
+] as const;
+
+function drawMountains(ctx: CanvasRenderingContext2D, distance: number) {
+  const horizon = WORLD_H - GROUND_H + 4;
+  const span = 1000;
+  // far range: cool, hazy, snow-capped
+  const farScroll = (distance * 0.06) % span;
+  ctx.fillStyle = "#A9B7D6";
+  ctx.beginPath();
+  ctx.moveTo(-100, horizon);
+  for (let rep = -1; rep <= 1; rep++) {
+    for (const [px, ph] of FAR_PEAKS) {
+      ctx.lineTo(px + rep * span - farScroll, horizon - ph);
+    }
+  }
+  ctx.lineTo(WORLD_W + 100, horizon);
+  ctx.closePath();
+  ctx.fill();
+  // snow caps on the taller peaks
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  for (let rep = -1; rep <= 1; rep++) {
+    FAR_PEAKS.forEach(([px, ph], i) => {
+      if (ph < 160) return;
+      const prev = FAR_PEAKS[(i + FAR_PEAKS.length - 1) % FAR_PEAKS.length];
+      const next = FAR_PEAKS[(i + 1) % FAR_PEAKS.length];
+      const x = px + rep * span - farScroll;
+      const top = horizon - ph;
+      const capH = 30;
+      // slope of each side, so the cap follows the mountain's silhouette
+      const lx = (capH / (ph - prev[1])) * (px - prev[0]) || 30;
+      const rx = (capH / (ph - next[1])) * (next[0] - px) || 30;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x + Math.min(rx, 46), top + capH);
+      ctx.lineTo(x + Math.min(rx, 46) * 0.55, top + capH - 8);
+      ctx.lineTo(x, top + capH - 2);
+      ctx.lineTo(x - Math.min(lx, 46) * 0.5, top + capH - 9);
+      ctx.lineTo(x - Math.min(lx, 46), top + capH);
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
+  // near hills: deeper, greener, no snow
+  const nearScroll = (distance * 0.14) % span;
+  ctx.fillStyle = "#7FA07A";
+  ctx.beginPath();
+  ctx.moveTo(-100, horizon + 10);
+  for (let rep = -1; rep <= 1; rep++) {
+    NEAR_HILLS.forEach(([px, ph], i) => {
+      const x = px + rep * span - nearScroll;
+      const y = horizon - ph;
+      const [nx, nh] = NEAR_HILLS[(i + 1) % NEAR_HILLS.length];
+      const x2 = (i + 1 === NEAR_HILLS.length ? span : nx) + rep * span - nearScroll;
+      ctx.quadraticCurveTo(x + (x2 - x) * 0.5, y - 26, x2, horizon - nh);
+    });
+  }
+  ctx.lineTo(WORLD_W + 100, horizon + 10);
+  ctx.closePath();
+  ctx.fill();
+  // soft haze where the hills meet the horizon
+  const haze = ctx.createLinearGradient(0, horizon - 40, 0, horizon + 4);
+  haze.addColorStop(0, "rgba(233,246,227,0)");
+  haze.addColorStop(1, "rgba(233,246,227,0.85)");
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, horizon - 40, WORLD_W, 44);
+}
+
+function puff(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, 34 * s, 15 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(x - 20 * s, y + 4 * s, 22 * s, 12 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 22 * s, y + 3 * s, 24 * s, 12 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 4 * s, y - 10 * s, 20 * s, 13 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(x - 8 * s, y - 6 * s, 16 * s, 11 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawClouds(ctx: CanvasRenderingContext2D, time: number) {
+  // back layer: small, slow, faint; front layer: bigger, quicker, brighter
+  const layers = [
+    { speed: 9, alpha: 0.55, scale: 0.7, ys: [48, 96, 70, 118], count: 4, span: 1120 },
+    { speed: 20, alpha: 0.85, scale: 1, ys: [62, 132, 40], count: 3, span: 1180 },
+  ];
+  for (const l of layers) {
+    ctx.fillStyle = `rgba(255,255,255,${l.alpha})`;
+    for (let i = 0; i < l.count; i++) {
+      const x = ((i * (l.span / l.count) + 120 - time * l.speed) % l.span + l.span) % l.span - 100;
+      puff(ctx, x, l.ys[i % l.ys.length], l.scale * (0.85 + (i % 2) * 0.3));
+    }
+  }
+}
+
+function drawBirds(ctx: CanvasRenderingContext2D, time: number) {
+  ctx.strokeStyle = "rgba(58,39,24,0.7)";
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  // a loose V of four birds gliding left, each flapping on its own beat
+  const flock = [
+    [0, 0], [-26, 14], [-52, 26], [28, 16],
+  ];
+  const span = 1300;
+  const lead = ((520 - time * 42) % span + span) % span - 200;
+  flock.forEach(([dx, dy], i) => {
+    const x = lead + dx;
+    const y = 88 + dy + Math.sin(time * 1.3 + i) * 5;
+    const flap = Math.sin(time * 9 + i * 1.7) * 5;
+    const w = 9;
+    ctx.beginPath();
+    ctx.moveTo(x - w, y + flap);
+    ctx.quadraticCurveTo(x - w * 0.5, y - 3, x, y);
+    ctx.quadraticCurveTo(x + w * 0.5, y - 3, x + w, y + flap);
+    ctx.stroke();
+  });
+}
+
 function drawScene(
   ctx: CanvasRenderingContext2D,
   state: RunnerState,
@@ -215,16 +350,11 @@ function drawScene(
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-  // drifting clouds
-  ctx.fillStyle = "rgba(255,255,255,0.75)";
-  for (let i = 0; i < 3; i++) {
-    const cx = ((i * 320 + 200 - time * 18) % (WORLD_W + 160)) - 80;
-    const cy = 52 + i * 34;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 46, 16, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + 30, cy + 6, 34, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // sun, far and near mountain ranges, two cloud layers and a few birds
+  drawSun(ctx);
+  drawMountains(ctx, state.distance);
+  drawClouds(ctx, time);
+  drawBirds(ctx, time);
 
   // rolling hill behind the ground
   ctx.fillStyle = scene.ground;
