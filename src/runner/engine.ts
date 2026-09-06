@@ -1,11 +1,11 @@
 // Pure game logic for the runner mini-game. All units are world pixels
 // (WORLD_W x WORLD_H canvas) and seconds; rendering lives in RunnerGame.
 
-export const WORLD_W = 800;
-export const WORLD_H = 360;
-export const GROUND_H = 56;
+export const WORLD_W = 1280;
+export const WORLD_H = 400;
+export const GROUND_H = 62;
 
-export const FOX_X = 96;
+export const FOX_X = 130;
 export const FOX_SIZE = 92;
 const FOX_HITBOX_INSET = 14;
 

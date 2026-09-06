@@ -81,11 +81,11 @@ function saveBest(value: number) {
   }
 }
 
-const TREELINE = [0, 130, 210, 360, 470, 600, 690, 820, 930];
+const TREELINE = [0, 130, 210, 360, 470, 600, 690, 820, 930, 1060, 1160, 1290, 1400];
 
 function drawTreeline(ctx: CanvasRenderingContext2D, distance: number, scene: RunScene) {
   if (scene.treeline === "none") return;
-  const span = 1040;
+  const span = 1520;
   const baseY = WORLD_H - GROUND_H + 2;
   const scroll = (distance * 0.35) % span;
   ctx.save();
@@ -318,30 +318,33 @@ function drawObstacle(ctx: CanvasRenderingContext2D, o: Obstacle) {
 }
 
 function drawSun(ctx: CanvasRenderingContext2D, sun: NonNullable<RunScene["sun"]>) {
-  const glow = ctx.createRadialGradient(660, 70, 10, 660, 70, 90);
+  const cx = WORLD_W - 200;
+  const glow = ctx.createRadialGradient(cx, 74, 10, cx, 74, 96);
   glow.addColorStop(0, `rgba(${sun.glow},0.95)`);
   glow.addColorStop(0.35, `rgba(${sun.glow},0.55)`);
   glow.addColorStop(1, `rgba(${sun.glow},0)`);
   ctx.fillStyle = glow;
-  ctx.fillRect(560, -20, 200, 180);
+  ctx.fillRect(cx - 110, -20, 220, 190);
   ctx.fillStyle = sun.color;
   ctx.beginPath();
-  ctx.arc(660, 70, 26, 0, Math.PI * 2);
+  ctx.arc(cx, 74, 28, 0, Math.PI * 2);
   ctx.fill();
 }
 
 // peak x-offsets and heights for one repeating range; the range tiles by span
 const FAR_PEAKS = [
   [0, 120], [70, 168], [150, 132], [230, 190], [310, 150], [380, 176], [450, 128], [530, 196],
-  [610, 146], [690, 184], [770, 138], [850, 162], [930, 130],
+  [610, 146], [690, 184], [770, 138], [850, 162], [930, 130], [1010, 188], [1090, 144],
+  [1170, 172], [1250, 126], [1330, 194], [1410, 150],
 ] as const;
 const NEAR_HILLS = [
-  [0, 70], [110, 104], [230, 82], [340, 118], [470, 90], [580, 112], [700, 78], [820, 108], [930, 84],
+  [0, 70], [110, 104], [230, 82], [340, 118], [470, 90], [580, 112], [700, 78], [820, 108],
+  [930, 84], [1050, 114], [1170, 88], [1290, 110], [1400, 80],
 ] as const;
 
 function drawMountains(ctx: CanvasRenderingContext2D, distance: number, scene: RunScene) {
   const horizon = WORLD_H - GROUND_H + 4;
-  const span = 1000;
+  const span = 1480;
   // far range: cool, hazy, snow-capped
   const farScroll = (distance * 0.06) % span;
   ctx.fillStyle = scene.farMountain;
@@ -417,8 +420,8 @@ function puff(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
 function drawClouds(ctx: CanvasRenderingContext2D, time: number, cloud: NonNullable<RunScene["clouds"]>) {
   // back layer: small, slow, faint; front layer: bigger, quicker, brighter
   const layers = [
-    { speed: 9, alpha: 0.55, scale: 0.7, ys: [48, 96, 70, 118], count: 4, span: 1120 },
-    { speed: 20, alpha: 0.85, scale: 1, ys: [62, 132, 40], count: 3, span: 1180 },
+    { speed: 9, alpha: 0.55, scale: 0.7, ys: [48, 96, 70, 118, 58], count: 6, span: 1620 },
+    { speed: 20, alpha: 0.85, scale: 1, ys: [62, 132, 40, 104], count: 5, span: 1700 },
   ];
   for (const l of layers) {
     ctx.fillStyle = `rgba(${cloud.color},${l.alpha * cloud.alpha})`;
@@ -437,7 +440,7 @@ function drawBirds(ctx: CanvasRenderingContext2D, time: number) {
   const flock = [
     [0, 0], [-26, 14], [-52, 26], [28, 16],
   ];
-  const span = 1300;
+  const span = 1820;
   const lead = ((520 - time * 42) % span + span) % span - 200;
   flock.forEach(([dx, dy], i) => {
     const x = lead + dx;
@@ -458,7 +461,7 @@ function drawWeather(ctx: CanvasRenderingContext2D, time: number, scene: RunScen
   const wrap = (v: number, m: number) => ((v % m) + m) % m;
   if (scene.weather === "snow") {
     ctx.fillStyle = "rgba(255,255,255,0.85)";
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 110; i++) {
       const speed = 28 + (i % 5) * 9;
       const x = wrap(i * 137 + Math.sin(time * 0.8 + i) * 18 - time * 12, WORLD_W + 20) - 10;
       const y = wrap(i * 91 + time * speed, WORLD_H + 10) - 5;
@@ -473,7 +476,7 @@ function drawWeather(ctx: CanvasRenderingContext2D, time: number, scene: RunScen
     ctx.lineWidth = 1.5;
     ctx.lineCap = "round";
     ctx.beginPath();
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 145; i++) {
       const x = wrap(i * 53 - time * 240, WORLD_W + 40) - 20;
       const y = wrap(i * 97 + time * 620, WORLD_H + 40) - 20;
       ctx.moveTo(x, y);
@@ -482,7 +485,7 @@ function drawWeather(ctx: CanvasRenderingContext2D, time: number, scene: RunScen
     ctx.stroke();
     // splashes at the ground line
     ctx.fillStyle = "rgba(225,238,248,0.45)";
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 19; i++) {
       const x = wrap(i * 71 - time * 300, WORLD_W);
       const p = wrap(time * 3 + i * 0.37, 1);
       ctx.beginPath();
@@ -493,7 +496,7 @@ function drawWeather(ctx: CanvasRenderingContext2D, time: number, scene: RunScen
   }
   // sand: quick low streaks blown along the ground
   ctx.fillStyle = "rgba(255,236,190,0.55)";
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 64; i++) {
     const x = wrap(i * 113 - time * (220 + (i % 4) * 60), WORLD_W + 40) - 20;
     const y = WORLD_H - GROUND_H - 6 - ((i * 29) % 110) + Math.sin(time * 4 + i) * 4;
     ctx.beginPath();
@@ -614,8 +617,8 @@ function drawScene(
   ctx.fillStyle = scene.rollingHill;
   ctx.globalAlpha = 0.45;
   ctx.beginPath();
-  ctx.ellipse(WORLD_W * 0.3, WORLD_H - GROUND_H + 24, 260, 70, 0, Math.PI, 0);
-  ctx.ellipse(WORLD_W * 0.8, WORLD_H - GROUND_H + 30, 300, 90, 0, Math.PI, 0);
+  ctx.ellipse(WORLD_W * 0.28, WORLD_H - GROUND_H + 24, 340, 74, 0, Math.PI, 0);
+  ctx.ellipse(WORLD_W * 0.72, WORLD_H - GROUND_H + 30, 400, 94, 0, Math.PI, 0);
   ctx.fill();
   ctx.globalAlpha = 1;
 
