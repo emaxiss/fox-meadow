@@ -9,11 +9,11 @@ import {
   findTailColor,
   findEarColor,
   findPawColor,
+  findBlushColor,
 } from "../parts/parts";
 import type { FoxPose } from "./pose";
 
 const INK = "#3A2718";
-const BLUSH = "#FF9E7A";
 
 interface Palette {
   main: string;
@@ -24,6 +24,7 @@ interface Palette {
   ear: string;
   earShade: string;
   paw: string;
+  blush: string;
   /** main/paw pushed into shadow for the far-side legs */
   farMain: string;
   farPaw: string;
@@ -51,6 +52,7 @@ export function paletteFor(parts: FoxParts): Palette {
     ear: ear.main,
     earShade: ear.shade,
     paw,
+    blush: findBlushColor(parts.blushColor),
     farMain: darken(fur.main, 0.22),
     farPaw: darken(paw, 0.2),
   };
@@ -349,12 +351,14 @@ export function drawFox(ctx: CanvasRenderingContext2D, parts: FoxParts, pose: Fo
     ctx.fill();
   }
   // blush
-  ctx.fillStyle = BLUSH;
-  ctx.globalAlpha = 0.7;
-  ctx.beginPath();
-  ctx.ellipse(16, -6, 5, 3.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+  if (p.blush) {
+    ctx.fillStyle = p.blush;
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath();
+    ctx.ellipse(16, -6, 4.5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   drawEye(ctx, p, parts.eyes, 20, -21);
   // brow
   ctx.strokeStyle = p.shade;

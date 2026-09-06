@@ -7,6 +7,7 @@ import {
   findTailColor,
   findEarColor,
   findPawColor,
+  findBlushColor,
 } from "./parts";
 
 /**
@@ -16,7 +17,6 @@ import {
  */
 
 const INK = "#3A2718";
-const BLUSH = "#FF9E7A";
 
 interface Palette {
   main: string;
@@ -487,6 +487,7 @@ export function FoxAvatar({
     earShade: ear.shade,
     paw: findPawColor(parts),
   };
+  const blush = findBlushColor(parts.blushColor);
   const fluffy = parts.fur === "fluffy";
   const pop = animate ? "part-pop" : undefined;
 
@@ -520,8 +521,12 @@ export function FoxAvatar({
       </g>
       {/* muzzle + blush sit on every head */}
       <ellipse cx="160" cy="143" rx="29" ry="19" fill={p.belly} />
-      <ellipse cx="118" cy="132" rx="11" ry="6.5" fill={BLUSH} opacity="0.5" />
-      <ellipse cx="202" cy="132" rx="11" ry="6.5" fill={BLUSH} opacity="0.5" />
+      {blush && (
+        <>
+          <ellipse cx="118" cy="132" rx="9.5" ry="8" fill={blush} opacity="0.5" />
+          <ellipse cx="202" cy="132" rx="9.5" ry="8" fill={blush} opacity="0.5" />
+        </>
+      )}
       <g key={`eyes-${parts.eyes}-${parts.eyeColor}`} className={pop}>
         <Eyes style={parts.eyes} p={p} />
       </g>

@@ -10,6 +10,7 @@ import {
   findTailColor,
   findEarColor,
   findPawColor,
+  findBlushColor,
 } from "./parts";
 
 const MODEL_URL = "/models/cartoon_fox.glb";
@@ -168,6 +169,8 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
     fox.mats.get("tail")?.color.set(findTailColor(parts).main);
     fox.mats.get("ear")?.color.set(findEarColor(parts).main);
     fox.mats.get("paw")?.color.set(findPawColor(parts));
+    const blush = findBlushColor(parts.blushColor);
+    if (blush) fox.mats.get("pink")?.color.set(blush);
     fox.mats.get("cream")?.color.set(findBellyColor(parts.bellyColor).color);
     const iris = fox.mats.get("iris");
     if (iris) {
@@ -346,6 +349,11 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
         setScale(s, [1, 0.92, 1.35], "min", tailBase); // lifts the sweep higher
       else setScale(s, [1.25, 1.08, 1], "min", tailBase); // bushy: plumper
     });
+
+    // blush patches (hidden when the fox wears none)
+    const showBlush = findBlushColor(parts.blushColor) !== "";
+    apply(n("Blush.L"), (b) => (b.visible = showBlush));
+    apply(n("Blush.R"), (b) => (b.visible = showBlush));
 
     // fur: fluffy extras
     const fluffy = parts.fur === "fluffy";

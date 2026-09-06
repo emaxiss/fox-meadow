@@ -102,6 +102,23 @@ export const ACCENT_COLORS: PartOption[] = [
   ...FUR_COLORS.map((f) => ({ id: f.id, label: f.label })),
 ];
 
+export interface BlushColor {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export const BLUSH_COLORS: BlushColor[] = [
+  { id: "peach", label: "Peach", color: "#F5806A" },
+  { id: "rose", label: "Rose", color: "#F2789F" },
+  { id: "berry", label: "Berry", color: "#D4508A" },
+  { id: "coral", label: "Coral", color: "#FF9472" },
+  { id: "plum", label: "Plum", color: "#B569C4" },
+  { id: "sky", label: "Sky", color: "#7FB6E8" },
+  { id: "mint", label: "Mint", color: "#79CBA8" },
+  { id: "none", label: "None", color: "" },
+];
+
 export interface PawColor {
   id: string;
   label: string;
@@ -164,6 +181,7 @@ export interface FoxParts {
   tailColor: string;
   earColor: string;
   pawColor: string;
+  blushColor: string;
   name: string;
 }
 
@@ -186,6 +204,7 @@ export const SLOT_OPTIONS: Record<PartSlot, PartOption[]> = {
   tailColor: ACCENT_COLORS,
   earColor: ACCENT_COLORS,
   pawColor: PAW_COLORS,
+  blushColor: BLUSH_COLORS,
 };
 
 export const DEFAULT_PARTS: FoxParts = {
@@ -204,6 +223,7 @@ export const DEFAULT_PARTS: FoxParts = {
   tailColor: MATCH,
   earColor: MATCH,
   pawColor: MATCH,
+  blushColor: "peach",
   name: "",
 };
 
@@ -254,6 +274,11 @@ export function findEarColor(parts: Pick<FoxParts, "furColor" | "earColor">): Fu
   return parts.earColor === MATCH ? findFurColor(parts.furColor) : findFurColor(parts.earColor);
 }
 
+/** Blush colour, or "" when the cheeks are bare. */
+export function findBlushColor(id: string): string {
+  return (BLUSH_COLORS.find((c) => c.id === id) ?? BLUSH_COLORS[0]).color;
+}
+
 /** Paw / sock colour: its own colour, or the fur's dark shade when set to "match". */
 export function findPawColor(parts: Pick<FoxParts, "furColor" | "pawColor">): string {
   if (parts.pawColor === MATCH) return findFurColor(parts.furColor).shade;
@@ -299,6 +324,7 @@ export const MODULES: BuilderModule[] = [
       { slot: "tailColor", label: "Tail color" },
       { slot: "earColor", label: "Ear color" },
       { slot: "pawColor", label: "Paw color" },
+      { slot: "blushColor", label: "Blush color" },
     ],
   },
 ];
@@ -338,6 +364,11 @@ export function describeParts(parts: FoxParts): { body: PartChip[]; face: PartCh
       { label: "Eyes", value: findEyeColor(parts.eyeColor).label, swatch: findEyeColor(parts.eyeColor).color },
       { label: "Tail", value: accent(parts.tailColor, tail), swatch: tail.main },
       { label: "Ears", value: accent(parts.earColor, ear), swatch: ear.main },
+      {
+        label: "Blush",
+        value: optionLabel("blushColor", parts.blushColor),
+        swatch: findBlushColor(parts.blushColor) || "transparent",
+      },
       {
         label: "Paws",
         value: parts.pawColor === MATCH ? "Match (shade)" : optionLabel("pawColor", parts.pawColor),

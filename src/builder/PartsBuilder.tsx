@@ -7,6 +7,7 @@ import {
   BELLY_COLORS,
   EYE_COLORS,
   PAW_COLORS,
+  BLUSH_COLORS,
   MATCH,
   type FoxParts,
   type PartSlot,
@@ -30,6 +31,13 @@ const SWATCHES: Partial<Record<PartSlot, Record<string, string>>> = {
   tailColor: { [MATCH]: MATCH_SWATCH, ...FUR_SWATCHES },
   earColor: { [MATCH]: MATCH_SWATCH, ...FUR_SWATCHES },
   pawColor: Object.fromEntries(PAW_COLORS.map((c) => [c.id, c.id === MATCH ? MATCH_SWATCH : c.color])),
+  blushColor: Object.fromEntries(
+    BLUSH_COLORS.map((c) => [
+      c.id,
+      // "none" reads as an empty swatch with a diagonal strike
+      c.color || "linear-gradient(135deg, #F6F1EA 45%, #C9BCAC 47%, #C9BCAC 53%, #F6F1EA 55%)",
+    ]),
+  ),
 };
 
 function OptionGrid({

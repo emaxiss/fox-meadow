@@ -155,8 +155,10 @@ join(["Fox_Chest_SoftLayer_1","Fox_Chest_SoftLayer_2","Fox_Chest_SoftLayer_3"],"
 # ---- blush: flat subdivided discs snapped onto the cheek surface (no bulge)
 import math
 for s,sx in (('L',1),('R',-1)):
-    bpy.ops.mesh.primitive_circle_add(vertices=24, radius=0.034, fill_type='TRIFAN',
-        location=(sx*0.16,-0.33,0.56), rotation=(math.pi/2, 0, sx*0.45))
+    # a slightly domed cap keeps the patch round once it lands on the cheek,
+    # instead of the flat disc that the curved surface squashed into an oval
+    bpy.ops.mesh.primitive_circle_add(vertices=28, radius=0.040, fill_type='TRIFAN',
+        location=(sx*0.155,-0.325,0.558), rotation=(math.pi/2, 0, sx*0.30))
     b=bpy.context.active_object; b.name=f"Blush.{s}"
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bm=bmesh.new(); bm.from_mesh(b.data)
@@ -164,7 +166,9 @@ for s,sx in (('L',1),('R',-1)):
     bm.to_mesh(b.data); bm.free()
     mod=b.modifiers.new("wrap",'SHRINKWRAP'); mod.target=bpy.data.objects["Muzzle"]
     mod.auxiliary_target=bpy.data.objects["Head"]
-    mod.wrap_method='NEAREST_SURFACEPOINT'; mod.offset=0.003
+    mod.wrap_method='PROJECT'; mod.use_negative_direction=True; mod.use_positive_direction=True
+    mod.use_project_x=False; mod.use_project_y=True; mod.use_project_z=False
+    mod.cull_face='OFF'; mod.offset=0.003
     bpy.ops.object.modifier_apply(modifier="wrap")
     # face outward
     bm=bmesh.new(); bm.from_mesh(b.data); bm.normal_update()
