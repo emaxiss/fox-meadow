@@ -95,6 +95,109 @@ function capGeometry(
   return g;
 }
 const LID_PARTS = ["LidTop", "LidBot", "LashTop", "LashBot"] as const;
+const MOUTH_PARTS = ["MouthLine", "MouthHole", "MouthTongue"] as const;
+
+/** A tube swept along a curve, used for the drawn mouth line. */
+function curveTube(points: THREE.Vector3[], radius: number) {
+  const curve = new THREE.CatmullRomCurve3(points);
+  return new THREE.TubeGeometry(curve, 28, radius, 8, false);
+}
+
+/**
+ * Mouth shapes, built in the face's local frame: x across, z up, and -y toward
+ * the viewer. `c` is the mouth's centre on the muzzle and `w` its half-width.
+ * Each style returns the drawn line plus an optional open hole and tongue.
+ */
+interface MouthGeo {
+  line: THREE.BufferGeometry;
+  hole: THREE.BufferGeometry | null;
+  tongue: THREE.BufferGeometry | null;
+}
+function buildMouth(style: string, c: THREE.Vector3, w: number, top: number): MouthGeo {
+  const y = c.y - 0.012; // sit clearly proud of the muzzle surface
+  // shapes hang below the mouth's top edge (just under the nose), so nothing
+  // rides up over the muzzle
+  const at = (dx: number, dz: number, dy = 0) => new THREE.Vector3(c.x + dx, y + dy, top + dz);
+  const r = w * 0.075;
+
+  if (style === "cat") {
+    // a "w" mouth: two small arcs meeting under the nose
+    const half = (sign: number) =>
+      curveTube(
+        [
+          at(sign * w * 0.03, w * 0.06, 0.002),
+          at(sign * w * 0.4, -w * 0.16, 0.004),
+          at(sign * w * 0.8, w * 0.06, 0.022),
+        ],
+        r,
+      );
+    const merged = mergeGeometries([half(1), half(-1)]);
+    return { line: merged, hole: null, tongue: null };
+  }
+
+  if (style === "open" || style === "tongue") {
+    // an open muzzle: a rounded cavity with a rim drawn around it
+    const openW = w * (style === "open" ? 0.78 : 0.68);
+    const openH = w * (style === "open" ? 0.6 : 0.5);
+    const hole = new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+    hole.rotateX(Math.PI); // dome opening toward the viewer
+    hole.scale(openW, openH * 0.7, openH);
+    hole.translate(c.x, y + 0.008, top - openH * 0.85);
+    const rim = new THREE.TorusGeometry(1, 0.075, 8, 40);
+    rim.scale(openW, openH, 1);
+    rim.rotateX(Math.PI / 2);
+    rim.translate(c.x, y - 0.001, top - openH * 0.85);
+    let tongue: THREE.BufferGeometry | null = null;
+    if (style === "tongue") {
+      // a rounded tongue lolling out over the lower lip
+      const t = new THREE.SphereGeometry(1, 20, 14);
+      t.scale(openW * 0.62, openH * 0.5, openH * 0.86);
+      t.translate(c.x, y - 0.014, top - openH * 1.35);
+      tongue = t;
+    }
+    return { line: rim, hole, tongue };
+  }
+
+  // smile: a wide curve dipping in the middle, with a short philtrum above it
+  const line = curveTube(
+    [
+      at(-w * 1.0, w * 0.16, 0.028),
+      at(-w * 0.58, -w * 0.12, 0.007),
+      at(0, -w * 0.22, 0),
+      at(w * 0.58, -w * 0.12, 0.007),
+      at(w * 1.0, w * 0.16, 0.028),
+    ],
+    r,
+  );
+  const stem = curveTube([at(0, w * 0.34, 0.002), at(0, -w * 0.18, 0)], r * 0.8);
+  return { line: mergeGeometries([line, stem]), hole: null, tongue: null };
+}
+
+/** Minimal geometry merge (position + normal only), enough for these shapes. */
+function mergeGeometries(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const idx: number[] = [];
+  let offset = 0;
+  for (const g of list) {
+    const p = g.getAttribute("position");
+    const n = g.getAttribute("normal");
+    const i = g.getIndex();
+    for (let k = 0; k < p.count; k++) {
+      pos.push(p.getX(k), p.getY(k), p.getZ(k));
+      norm.push(n.getX(k), n.getY(k), n.getZ(k));
+    }
+    if (i) for (let k = 0; k < i.count; k++) idx.push(i.getX(k) + offset);
+    else for (let k = 0; k < p.count; k++) idx.push(k + offset);
+    offset += p.count;
+    g.dispose();
+  }
+  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute(norm, 3));
+  out.setIndex(idx);
+  return out;
+}
 
 /**
  * Blush shapes. The authored patch is a round disc conformed to the cheek; a
@@ -170,6 +273,44 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
         const m = new THREE.Mesh(new THREE.BufferGeometry(), part.startsWith("Lash") ? lashMat : lidMat);
         m.name = `${part}.${side}`;
         m.userData.eye = { c, r };
+        clone.add(m);
+      }
+    }
+    // Mouth: three generated pieces (drawn line, open cavity, tongue) that are
+    // rebuilt whenever the style changes. The authored Mouth mesh is hidden.
+    const mouthMat = mats.get("black")!.clone();
+    mouthMat.name = "mouthLine";
+    mats.set("mouthLine", mouthMat);
+    const holeMat = mats.get("black")!.clone();
+    holeMat.name = "mouthHole";
+    holeMat.color.set("#3B1418");
+    mats.set("mouthHole", holeMat);
+    const tongueMat = mats.get("pink")!.clone();
+    tongueMat.name = "tongue";
+    tongueMat.color.set("#F0808E");
+    mats.set("tongue", tongueMat);
+    const authoredMouth = clone.getObjectByName("Mouth");
+    const muzzle = clone.getObjectByName("Muzzle");
+    if (authoredMouth instanceof THREE.Mesh && muzzle instanceof THREE.Mesh) {
+      authoredMouth.geometry.computeBoundingBox();
+      muzzle.geometry.computeBoundingBox();
+      const bb = authoredMouth.geometry.boundingBox!;
+      const mz = muzzle.geometry.boundingBox!;
+      const centre = bb.getCenter(new THREE.Vector3());
+      // the mouth lives on the front of the muzzle, clear of the nose above it
+      centre.y = mz.min.y;
+      const halfW = 0.075;
+      const nose = clone.getObjectByName("Nose");
+      let noseBottom = bb.max.z;
+      if (nose instanceof THREE.Mesh) {
+        nose.geometry.computeBoundingBox();
+        noseBottom = nose.geometry.boundingBox!.min.z;
+      }
+      for (const part of MOUTH_PARTS) {
+        const mat = part === "MouthTongue" ? tongueMat : part === "MouthHole" ? holeMat : mouthMat;
+        const m = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+        m.name = part;
+        m.userData.mouth = { centre, halfW, top: Math.min(bb.max.z, noseBottom + 0.004) };
         clone.add(m);
       }
     }
@@ -335,6 +476,7 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
       "Head", "Muzzle", "Blush.L", "Blush.R", "Brow.L", "Brow.R",
       "EyeWhite.L", "EyeWhite.R", "Iris.L", "Iris.R", "Pupil.L", "Pupil.R",
       "EyeShine.L", "EyeShine.R", "Eyelid.L", "Eyelid.R", "Nose", "Mouth", "HairTuft",
+      "MouthLine", "MouthHole", "MouthTongue",
     ];
     const headScale: [number, number, number] =
       parts.head === "chubby" ? [1.3, 1.05, 1.0]
@@ -517,6 +659,31 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
     }
 
     // nose
+    // mouth: rebuild the drawn line / open cavity / tongue for this style
+    const mouthHost = n("MouthLine");
+    const info =
+      mouthHost instanceof THREE.Mesh
+        ? (mouthHost.userData.mouth as { centre: THREE.Vector3; halfW: number; top: number } | undefined)
+        : undefined;
+    if (info) {
+      const geo = buildMouth(parts.mouth, info.centre, info.halfW, info.top);
+      const put = (name: string, g: THREE.BufferGeometry | null) => {
+        const mesh = n(name);
+        if (!(mesh instanceof THREE.Mesh)) return;
+        mesh.geometry.dispose();
+        mesh.geometry = g ?? new THREE.BufferGeometry();
+        mesh.visible = g !== null;
+        delete mesh.userData["anchor-center"];
+        delete mesh.userData["anchor-min"];
+        delete mesh.userData["anchor-max"];
+        setScaleComposed(mesh, headScale, headA, [1, 1, 1], anchorOf(mesh, "center"), lift);
+      };
+      put("MouthHole", geo.hole);
+      put("MouthTongue", geo.tongue);
+      put("MouthLine", geo.line);
+      apply(n("Mouth"), (m) => (m.visible = false));
+    }
+
     const noseScale: [number, number, number] =
       parts.nose === "big" ? [1.9, 1.4, 1.8]
       : parts.nose === "triangle" ? [1.45, 1, 1.6]

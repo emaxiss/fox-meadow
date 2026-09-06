@@ -11,7 +11,7 @@ export type StageView = "full" | "head";
 /** Camera framings: whole fox, or a close-up on the face for the Face tab. */
 const FRAMING: Record<StageView, { position: [number, number, number]; target: [number, number, number] }> = {
   full: { position: [0, 1.9, 5.4], target: [0, 0.05, 0] },
-  head: { position: [0, 1.1, 4.4], target: [0, 0.66, 0] },
+  head: { position: [0, 1.02, 4.6], target: [0, 0.6, 0] },
 };
 
 /** Glides the camera between framings when the view changes; hands off to the
