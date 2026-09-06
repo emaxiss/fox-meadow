@@ -3,6 +3,8 @@ import {
   createRunnerState,
   start,
   jump,
+  steer,
+  setFastFall,
   tick,
   score,
   WORLD_W,
@@ -19,6 +21,8 @@ import { findScene } from "../foxes/foxes";
 import type { FoxParts } from "../parts/parts";
 
 export const BEST_KEY = "create-your-own-fox:best";
+
+const STEER_KEYS = new Set(["ArrowRight", "KeyD", "ArrowLeft", "KeyA", "ArrowDown", "KeyS"]);
 
 interface Dust {
   x: number;
@@ -237,14 +241,43 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
   }
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const held = new Set<string>();
+    const applyHeld = () => {
+      const right = held.has("ArrowRight") || held.has("KeyD");
+      const left = held.has("ArrowLeft") || held.has("KeyA");
+      const down = held.has("ArrowDown") || held.has("KeyS");
+      stateRef.current = setFastFall(
+        steer(stateRef.current, (right ? 1 : 0) - (left ? 1 : 0)),
+        down,
+      );
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
         e.preventDefault();
-        press();
+        if (!e.repeat) press();
+        return;
+      }
+      if (STEER_KEYS.has(e.code)) {
+        e.preventDefault();
+        held.add(e.code);
+        applyHeld();
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (held.delete(e.code)) applyHeld();
+    };
+    const onBlur = () => {
+      held.clear();
+      applyHeld();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
   }, []);
 
   return (
@@ -279,6 +312,7 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
               {status === "ready" ? "Start running!" : "Try again"}
             </button>
             <p className="runner-hint">Tap, or press Space / W / ↑ to jump over the rocks</p>
+            <p className="runner-hint">In the air: → lunge forward · ← hold back · ↓ drop</p>
           </div>
         )}
       </div>

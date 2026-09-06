@@ -3,6 +3,9 @@ import {
   createRunnerState,
   start,
   jump,
+  steer,
+  setFastFall,
+  AIR_CONTROL,
   tick,
   score,
   WORLD_W,
@@ -92,5 +95,37 @@ describe("landing timer", () => {
     expect(s.sinceLanding).toBe(0);
     s = tick(s, 0.05, rng);
     expect(s.sinceLanding).toBeCloseTo(0.05);
+  });
+});
+
+describe("air control", () => {
+  const rng = () => 0.5;
+  const fly = (s: ReturnType<typeof start>, seconds: number) => {
+    for (let t = 0; t < seconds; t += 0.01) s = tick(s, 0.01, rng);
+    return s;
+  };
+  it("lunging forward covers more ground in the air, holding back covers less", () => {
+    const base = fly(jump(start()), 0.3);
+    const forward = fly(steer(jump(start()), 1), 0.3);
+    const back = fly(steer(jump(start()), -1), 0.3);
+    expect(forward.distance).toBeCloseTo(base.distance * (1 + AIR_CONTROL), 0);
+    expect(back.distance).toBeLessThan(base.distance);
+    expect(forward.speed).toBeCloseTo(base.speed);
+  });
+  it("steering does nothing on the ground", () => {
+    const base = fly(start(), 0.5);
+    const steered = fly(steer(start(), 1), 0.5);
+    expect(steered.distance).toBeCloseTo(base.distance);
+  });
+  it("fast fall lands sooner", () => {
+    const floaty = fly(jump(start()), 0.7);
+    const dropped = fly(setFastFall(jump(start()), true), 0.7);
+    expect(floaty.foxY).toBeGreaterThan(0);
+    expect(dropped.foxY).toBe(0);
+  });
+  it("steer clamps and returns the same state when unchanged", () => {
+    const s = start();
+    expect(steer(s, 0)).toBe(s);
+    expect(steer(s, 5).airControl).toBe(1);
   });
 });

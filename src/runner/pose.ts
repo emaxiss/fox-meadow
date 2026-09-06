@@ -71,13 +71,15 @@ export function foxPose(state: RunnerState, time: number): FoxPose {
     // k runs 0 at takeoff → 0.5 at the apex → 1 at full falling speed.
     const rising = clamp01(state.velocity / JUMP_VELOCITY);
     const k = clamp01((JUMP_VELOCITY - state.velocity) / (2 * JUMP_VELOCITY));
-    const rotation = Math.max(-0.22, Math.min(0.26, -state.velocity * 0.0003));
+    // lunging forward dips the nose, holding back rears up, dropping tips down
+    const steer = -0.12 * state.airControl + (state.fastFall ? 0.12 : 0);
+    const rotation = Math.max(-0.3, Math.min(0.34, -state.velocity * 0.0003 + steer));
     return {
       bounce: 0,
       rotation,
       scaleX: 1 - 0.06 * rising,
       scaleY: 1 + 0.09 * rising,
-      legs: lerpLegs(TUCK, GATHER, k),
+      legs: lerpLegs(TUCK, GATHER, state.fastFall ? Math.max(k, 0.8) : k),
       knees: { fl: lerp(0.15, 0.55, k), fr: lerp(0.15, 0.55, k), bl: lerp(0.1, 0.5, k), br: lerp(0.1, 0.5, k) },
       head: lerp(-0.12, 0.16, k),
       tail: lerp(0.65, 0.15, k),

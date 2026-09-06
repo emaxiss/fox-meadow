@@ -16,6 +16,10 @@ export const JUMP_VELOCITY = 780;
 const START_SPEED = 260;
 const MAX_SPEED = 560;
 const SPEED_ACCEL = 9;
+/** How much holding forward/back in the air scales the ground covered. */
+export const AIR_CONTROL = 0.55;
+/** Extra gravity while holding down in the air. */
+const FAST_FALL = 2.4;
 const MIN_GAP = 640;
 const GAP_VARIANCE = 420;
 
@@ -39,6 +43,10 @@ export interface RunnerState {
   untilNextSpawn: number;
   /** Seconds spent on the ground since the last landing (drives the squash). */
   sinceLanding: number;
+  /** Held air steering: +1 lunge forward, -1 hold back, 0 none. */
+  airControl: number;
+  /** Held drop: pulls the fox down faster while airborne. */
+  fastFall: boolean;
 }
 
 export type Rng = () => number;
@@ -53,6 +61,8 @@ export function createRunnerState(): RunnerState {
     obstacles: [],
     untilNextSpawn: MIN_GAP,
     sinceLanding: 1,
+    airControl: 0,
+    fastFall: false,
   };
 }
 
@@ -63,6 +73,15 @@ export function start(): RunnerState {
 export function jump(state: RunnerState): RunnerState {
   if (state.status !== "running" || state.foxY > 0) return state;
   return { ...state, velocity: JUMP_VELOCITY };
+}
+
+export function steer(state: RunnerState, airControl: number): RunnerState {
+  const dir = Math.max(-1, Math.min(1, airControl));
+  return dir === state.airControl ? state : { ...state, airControl: dir };
+}
+
+export function setFastFall(state: RunnerState, fastFall: boolean): RunnerState {
+  return fastFall === state.fastFall ? state : { ...state, fastFall };
 }
 
 export function score(state: RunnerState): number {
@@ -92,7 +111,9 @@ function collides(state: RunnerState): boolean {
 export function tick(state: RunnerState, dt: number, rng: Rng): RunnerState {
   if (state.status !== "running") return state;
 
-  let velocity = state.velocity - GRAVITY * dt;
+  const airborne = state.foxY > 0;
+  const gravity = airborne && state.fastFall ? GRAVITY * FAST_FALL : GRAVITY;
+  let velocity = state.velocity - gravity * dt;
   let foxY = state.foxY + state.velocity * dt;
   let sinceLanding = state.sinceLanding + dt;
   if (foxY <= 0) {
@@ -101,7 +122,9 @@ export function tick(state: RunnerState, dt: number, rng: Rng): RunnerState {
     velocity = 0;
   }
 
-  const travelled = state.speed * dt;
+  // air steering stretches or shortens the jump; the run speed itself is untouched
+  const steerScale = airborne ? 1 + AIR_CONTROL * state.airControl : 1;
+  const travelled = state.speed * steerScale * dt;
   const obstacles = state.obstacles
     .map((o) => ({ ...o, x: o.x - travelled }))
     .filter((o) => o.x + o.w > -40);
@@ -123,6 +146,8 @@ export function tick(state: RunnerState, dt: number, rng: Rng): RunnerState {
     obstacles,
     untilNextSpawn,
     sinceLanding,
+    airControl: state.airControl,
+    fastFall: state.fastFall,
   };
 
   if (collides(next)) return { ...next, status: "gameover" };
