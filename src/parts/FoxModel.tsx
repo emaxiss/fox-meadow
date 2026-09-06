@@ -41,6 +41,8 @@ interface Expression {
   bottomLean: number;
   /** closed eye (top >= 1): lean of the lash seam; negative bows it upward "^" */
   seam: number;
+  /** closed eye: how far below the eye's centre the seam sits (radians) */
+  seamDrop: number;
   tilt: number;
   scale: [number, number, number];
   pupil: number;
@@ -51,7 +53,7 @@ interface Expression {
   browLift: number;
 }
 const OPEN: Expression = {
-  top: 0.2, bottom: 0.05, topLean: 0, bottomLean: 0, seam: 0, tilt: 0, scale: [1, 1, 1],
+  top: 0.2, bottom: 0.05, topLean: 0, bottomLean: 0, seam: 0, seamDrop: 0, tilt: 0, scale: [1, 1, 1],
   pupil: 1, shine: true, shineScale: 1, browInner: 0, browLift: 0,
 };
 const EXPRESSIONS: Record<string, Expression | { L: Expression; R: Expression }> = {
@@ -65,7 +67,7 @@ const EXPRESSIONS: Record<string, Expression | { L: Expression; R: Expression }>
   sad: { ...OPEN, top: 0.4, bottom: 0.16, tilt: 0.5, browInner: 0.55, browLift: 0.006 },
   surprised: { ...OPEN, top: 0.05, bottom: 0, pupil: 0.62, browInner: 0.1, browLift: 0.022 },
   wink: {
-    L: { ...OPEN, top: 1, bottom: 0, seam: -0.8, shine: false, browInner: 0.12, browLift: 0.005 },
+    L: { ...OPEN, top: 1, bottom: 0, seam: -0.8, seamDrop: 0.45, shine: false, browInner: 0.12, browLift: 0.005 },
     R: { ...OPEN, top: 0.18, bottom: 0.08, browLift: 0.004 },
   },
 };
@@ -379,7 +381,7 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
         if (closed) {
           // one cap covers the whole eye; the seam is a tilted ring so it bows
           reshape(top, capGeometry(c, r, 0, Math.PI, tilt, 0, 1.06), true);
-          reshape(lashTop, capGeometry(c, r, Math.PI / 2 - 0.06, 0.12, tilt, ex.seam, 1.075), true);
+          reshape(lashTop, capGeometry(c, r, Math.PI / 2 - 0.06 + ex.seamDrop, 0.12, tilt, ex.seam, 1.075), true);
           reshape(bot, new THREE.BufferGeometry(), false);
           reshape(lashBot, new THREE.BufferGeometry(), false);
         } else {
