@@ -46,3 +46,59 @@ describe("partsStore", () => {
     expect(usePartsStore.getState().parts.name).toBe("Mango");
   });
 });
+
+describe("saved fox collection", () => {
+  beforeEach(() => {
+    usePartsStore.setState({ parts: { ...DEFAULT_PARTS }, saved: [], currentId: null });
+  });
+
+  it("save adds a fox and re-saving the loaded fox updates it in place", () => {
+    const s = usePartsStore.getState();
+    s.setName("Pixel");
+    const first = s.save();
+    expect(usePartsStore.getState().saved).toHaveLength(1);
+    expect(usePartsStore.getState().currentId).toBe(first.id);
+
+    usePartsStore.getState().setPart("body", "tall");
+    usePartsStore.getState().save();
+    const saved = usePartsStore.getState().saved;
+    expect(saved).toHaveLength(1);
+    expect(saved[0].id).toBe(first.id);
+    expect(saved[0].parts.body).toBe("tall");
+  });
+
+  it("newFox starts a separate entry on the next save", () => {
+    usePartsStore.getState().save();
+    usePartsStore.getState().newFox();
+    expect(usePartsStore.getState().currentId).toBeNull();
+    usePartsStore.getState().setName("Mango");
+    usePartsStore.getState().save();
+    expect(usePartsStore.getState().saved.map((f) => f.parts.name)).toEqual(["Mango", ""]);
+  });
+
+  it("loadFox restores parts, removeFox drops it and clears currentId", () => {
+    usePartsStore.getState().setName("Pixel");
+    const pixel = usePartsStore.getState().save();
+    usePartsStore.getState().newFox();
+    usePartsStore.getState().loadFox(pixel.id);
+    expect(usePartsStore.getState().parts.name).toBe("Pixel");
+    expect(usePartsStore.getState().currentId).toBe(pixel.id);
+    usePartsStore.getState().removeFox(pixel.id);
+    expect(usePartsStore.getState().saved).toHaveLength(0);
+    expect(usePartsStore.getState().currentId).toBeNull();
+  });
+
+  it("hydrate restores the collection and the current id, sanitizing junk", () => {
+    usePartsStore.getState().setName("Pixel");
+    const pixel = usePartsStore.getState().save();
+    localStorage.setItem(
+      "create-your-own-fox:foxes",
+      JSON.stringify([{ id: pixel.id, parts: { ...pixel.parts, body: "evil" }, savedAt: 1 }, "junk", { nope: 1 }]),
+    );
+    usePartsStore.setState({ parts: { ...DEFAULT_PARTS }, saved: [], currentId: null });
+    usePartsStore.getState().hydrate();
+    expect(usePartsStore.getState().saved).toHaveLength(1);
+    expect(usePartsStore.getState().saved[0].parts.body).toBe(DEFAULT_PARTS.body);
+    expect(usePartsStore.getState().currentId).toBe(pixel.id);
+  });
+});

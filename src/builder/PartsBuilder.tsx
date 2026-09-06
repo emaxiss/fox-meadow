@@ -96,13 +96,21 @@ function OptionGrid({
   );
 }
 
-export function PartsBuilder({ onPlay }: { onPlay?: () => void }) {
+export function PartsBuilder({
+  onPlay,
+  onGallery,
+}: {
+  onPlay?: () => void;
+  onGallery?: () => void;
+}) {
   const parts = usePartsStore((s) => s.parts);
   const setPart = usePartsStore((s) => s.setPart);
   const setName = usePartsStore((s) => s.setName);
   const randomize = usePartsStore((s) => s.randomize);
   const save = usePartsStore((s) => s.save);
   const hydrate = usePartsStore((s) => s.hydrate);
+  const savedCount = usePartsStore((s) => s.saved.length);
+  const currentId = usePartsStore((s) => s.currentId);
 
   const [moduleId, setModuleId] = useState(MODULES[0].id);
   const [savedFlash, setSavedFlash] = useState(false);
@@ -124,6 +132,11 @@ export function PartsBuilder({ onPlay }: { onPlay?: () => void }) {
       <header className="builder-header">
         <h1>Create Your Own Fox</h1>
         <p className="builder-sub">Pick the parts. Make it yours.</p>
+        {onGallery && (
+          <button type="button" className="back-btn gallery-link" onClick={onGallery}>
+            🦊 My foxes{savedCount > 0 ? ` (${savedCount})` : ""}
+          </button>
+        )}
       </header>
 
       <div className="pbuilder-layout">
@@ -154,7 +167,7 @@ export function PartsBuilder({ onPlay }: { onPlay?: () => void }) {
               )}
               {savedFlash && (
                 <span className="save-flash" role="status">
-                  Saved!
+                  {currentId ? "Updated!" : "Saved!"}
                 </span>
               )}
             </div>

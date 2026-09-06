@@ -8,19 +8,90 @@ import {
   type PartSlot,
 } from "../parts/parts";
 
+/** The working draft (what the builder shows). */
 export const PARTS_LS_KEY = "create-your-own-fox:parts";
+/** The saved collection. */
+export const FOXES_LS_KEY = "create-your-own-fox:foxes";
+/** Which saved fox the draft was loaded from, if any. */
+export const CURRENT_LS_KEY = "create-your-own-fox:current";
+
+export interface SavedFox {
+  id: string;
+  parts: FoxParts;
+  savedAt: number;
+}
 
 interface PartsState {
   parts: FoxParts;
+  /** Saved foxes, newest first. */
+  saved: SavedFox[];
+  /** Id of the saved fox the draft came from; null for a fresh fox. */
+  currentId: string | null;
   setPart: (slot: PartSlot, id: string) => void;
   setName: (name: string) => void;
   randomize: () => void;
-  save: () => void;
+  /** Persist the draft and add it to (or update it in) the collection. */
+  save: () => SavedFox;
+  loadFox: (id: string) => void;
+  removeFox: (id: string) => void;
+  /** Start a fresh fox (defaults, not tied to a saved one). */
+  newFox: () => void;
   hydrate: () => void;
+}
+
+function newId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+}
+
+function write(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // storage unavailable: ignore
+  }
+}
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function readSaved(): SavedFox[] {
+  try {
+    const raw = read(FOXES_LS_KEY);
+    if (!raw) return [];
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((f) => f && typeof f === "object" && typeof f.id === "string")
+      .map((f) => ({
+        id: f.id as string,
+        parts: sanitizeParts(f.parts),
+        savedAt: typeof f.savedAt === "number" ? f.savedAt : 0,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function persist(parts: FoxParts, saved: SavedFox[], currentId: string | null) {
+  write(PARTS_LS_KEY, JSON.stringify(parts));
+  write(FOXES_LS_KEY, JSON.stringify(saved));
+  write(CURRENT_LS_KEY, currentId);
 }
 
 export const usePartsStore = create<PartsState>((set, get) => ({
   parts: { ...DEFAULT_PARTS },
+  saved: [],
+  currentId: null,
   setPart: (slot, id) => {
     if (!isValidOption(slot, id)) return;
     set((s) => ({ parts: { ...s.parts, [slot]: id } }));
@@ -28,19 +99,46 @@ export const usePartsStore = create<PartsState>((set, get) => ({
   setName: (name) => set((s) => ({ parts: { ...s.parts, name } })),
   randomize: () => set((s) => ({ parts: randomParts(s.parts.name) })),
   save: () => {
-    try {
-      localStorage.setItem(PARTS_LS_KEY, JSON.stringify(get().parts));
-    } catch {
-      // storage unavailable: ignore
-    }
+    const { parts, saved, currentId } = get();
+    const existing = currentId ? saved.find((f) => f.id === currentId) : undefined;
+    const entry: SavedFox = { id: existing?.id ?? newId(), parts: { ...parts }, savedAt: Date.now() };
+    const rest = saved.filter((f) => f.id !== entry.id);
+    const next = [entry, ...rest];
+    set({ saved: next, currentId: entry.id });
+    persist(parts, next, entry.id);
+    return entry;
+  },
+  loadFox: (id) => {
+    const fox = get().saved.find((f) => f.id === id);
+    if (!fox) return;
+    set({ parts: { ...fox.parts }, currentId: id });
+    write(PARTS_LS_KEY, JSON.stringify(fox.parts));
+    write(CURRENT_LS_KEY, id);
+  },
+  removeFox: (id) => {
+    const { saved, currentId, parts } = get();
+    const next = saved.filter((f) => f.id !== id);
+    const nextCurrent = currentId === id ? null : currentId;
+    set({ saved: next, currentId: nextCurrent });
+    persist(parts, next, nextCurrent);
+  },
+  newFox: () => {
+    const parts = { ...DEFAULT_PARTS };
+    set({ parts, currentId: null });
+    write(PARTS_LS_KEY, JSON.stringify(parts));
+    write(CURRENT_LS_KEY, null);
   },
   hydrate: () => {
+    const saved = readSaved();
+    let parts = get().parts;
     try {
-      const raw = localStorage.getItem(PARTS_LS_KEY);
-      if (!raw) return;
-      set({ parts: sanitizeParts(JSON.parse(raw)) });
+      const raw = read(PARTS_LS_KEY);
+      if (raw) parts = sanitizeParts(JSON.parse(raw));
     } catch {
-      // corrupt data: keep current parts
+      // corrupt draft: keep current parts
     }
+    const current = read(CURRENT_LS_KEY);
+    const currentId = current && saved.some((f) => f.id === current) ? current : null;
+    set({ parts, saved, currentId });
   },
 }));

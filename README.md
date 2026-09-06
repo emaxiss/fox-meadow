@@ -22,6 +22,13 @@ tablet, and phone.
 6. **Save my fox** — stores your choice in the browser. Reload and it's still
    there.
 
+### My foxes
+
+**Save my fox** keeps the fox in a collection (localStorage, `src/state/partsStore.ts`).
+Saving again while editing a loaded fox updates it in place; **+ New fox** starts a
+fresh one. The **My foxes** screen (`src/builder/FoxGallery.tsx`) lists every saved fox
+with Play, Edit and Delete.
+
 ### Runner mini-game
 
 Hit **Play!** to take your fox for a run. Tap, click, or press Space/Up to jump
