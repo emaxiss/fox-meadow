@@ -32,7 +32,7 @@ PAL={
  'black':(0.02,0.012,0.008,1),
  'white':(0.94,0.93,0.86,1),
  'iris':(0.33,0.12,0.02,1),
- 'pink':(0.95,0.36,0.27,1),
+ 'pink':(0.96,0.50,0.36,1),
 }
 ROUGH={'orange':0.75,'cream':0.75,'brown':0.7,'black':0.35,'white':0.3,'iris':0.3,'pink':0.75}
 MATS={}
@@ -152,15 +152,33 @@ join(["Fox_Forelock_1","Fox_Forelock_2","Fox_Forelock_3"],"HairTuft",'orange')
 join(["Fox_Chest_SoftLayer_1","Fox_Chest_SoftLayer_2","Fox_Chest_SoftLayer_3"],"Chest",'cream')
 
 
+# ---- cheek tufts: pull the side tufts in toward the skull so they read as soft pads
+def smooth(t):
+    t=max(0.0,min(1.0,t)); return t*t*(3-2*t)
+for name in ("Head","Muzzle"):
+    me=bpy.data.objects[name].data
+    moved=0
+    for v in me.vertices:
+        r=abs(v.co.x)
+        if r<=0.15 or v.co.y>0.02: continue
+        wz=smooth((v.co.z-0.40)/0.05)*(1-smooth((v.co.z-0.60)/0.07))
+        if wz<=0: continue
+        keep=0.15+(r-0.15)*0.38
+        v.co.x=(keep+(r-keep)*(1-wz))*(1 if v.co.x>0 else -1)
+        # tuck the tuft back toward the head too
+        v.co.y+=wz*smooth((r-0.15)/0.14)*0.035
+        moved+=1
+    me.update(); print("slimmed",name,moved)
+
 # ---- blush: shallow discs conformed onto the cheek surface
 for s,sx in (('L',1),('R',-1)):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1.0, location=(sx*0.175,-0.30,0.565))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1.0, location=(sx*0.135,-0.27,0.555))
     b=bpy.context.active_object; b.name=f"Blush.{s}"
-    b.scale=(0.048,0.06,0.030); b.rotation_euler=(0,0,sx*0.35)
+    b.scale=(0.030,0.09,0.019); b.rotation_euler=(0,0,sx*0.35)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     mod=b.modifiers.new("wrap",'SHRINKWRAP'); mod.target=bpy.data.objects["Muzzle"]
     mod.wrap_method='PROJECT'; mod.use_project_y=True; mod.use_negative_direction=True; mod.use_positive_direction=False
-    mod.offset=0.004; mod.cull_face='OFF'
+    mod.offset=0.002; mod.cull_face='OFF'
     mod.auxiliary_target=bpy.data.objects["Head"]
     bpy.ops.object.modifier_apply(modifier="wrap")
     b.data.materials.append(MATS['pink'])

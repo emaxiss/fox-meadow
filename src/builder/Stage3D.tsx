@@ -33,8 +33,6 @@ export function Stage3D({ parts }: { parts: FoxParts }) {
         enableZoom={false}
         minPolarAngle={1.15}
         maxPolarAngle={1.65}
-        autoRotate
-        autoRotateSpeed={0.7}
         target={[0, 0.05, 0]}
       />
     </Canvas>
