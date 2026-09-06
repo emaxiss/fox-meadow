@@ -88,7 +88,7 @@ describe("per-part colours", () => {
 it("describeParts lists every attribute with labels and colour swatches", () => {
   const d = describeParts({ ...DEFAULT_PARTS, furColor: "ocean", tailColor: "rose" });
   expect(d.body.map((c) => c.label)).toEqual(["Body", "Head", "Legs", "Tail", "Fur"]);
-  expect(d.face).toHaveLength(4);
+  expect(d.face.map((c) => c.label)).toEqual(["Eyes", "Ears", "Mouth", "Nose", "Blush"]);
   expect(d.colors.find((c) => c.label === "Fur")).toEqual({ label: "Fur", value: "Ocean", swatch: "#4E9AD6" });
   expect(d.colors.find((c) => c.label === "Tail")?.value).toBe("Rose");
   expect(d.colors.find((c) => c.label === "Ears")?.value).toBe("Match (Ocean)");

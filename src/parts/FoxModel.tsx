@@ -96,6 +96,39 @@ function capGeometry(
 }
 const LID_PARTS = ["LidTop", "LidBot", "LashTop", "LashBot"] as const;
 
+/**
+ * Blush shapes. The authored patch is a round disc conformed to the cheek; a
+ * shape maps each vertex's position within that disc (`u` across, `v` up, both
+ * -1..1 at the rim) to a new one, so the result still hugs the face.
+ * Returning null drops the vertex outside the shape (it collapses to the rim).
+ */
+type BlushMap = (u: number, v: number) => [number, number] | null;
+const BLUSH_SHAPES: Record<string, BlushMap> = {
+  round: (u, v) => [u, v],
+  oval: (u, v) => [u * 0.68, v * 1.25],
+  wide: (u, v) => [u * 1.3, v * 0.6],
+  heart: (u, v) => {
+    // squeeze the disc into a heart: wide lobes on top, a point at the bottom
+    const r = Math.hypot(u, v);
+    const a = Math.atan2(v, u);
+    const heart = 0.62 * (1 + 0.34 * Math.sin(a) - 0.42 * Math.cos(2 * a));
+    return [Math.cos(a) * r * heart * 1.5, Math.sin(a) * r * heart * 1.5 + r * 0.12];
+  },
+  star: (u, v) => {
+    const r = Math.hypot(u, v);
+    const a = Math.atan2(v, u);
+    // five points: the radius pulses with the angle
+    const star = 0.62 + 0.38 * Math.cos(5 * (a - Math.PI / 2));
+    return [Math.cos(a) * r * star * 1.35, Math.sin(a) * r * star * 1.35];
+  },
+  stripes: (u, v) => {
+    // three slanted bars, like a cartoon cheek flush
+    const band = (v - u * 0.5 + 1) * 1.5; // 0..3 across the patch
+    const inBar = band % 1 < 0.58;
+    return inBar ? [u * 1.15, v * 1.15] : null;
+  },
+};
+
 export function FoxModel({ parts }: { parts: FoxParts }) {
   const { scene } = useGLTF(MODEL_URL);
 
@@ -139,6 +172,12 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
         m.userData.eye = { c, r };
         clone.add(m);
       }
+    }
+    // Keep a pristine copy of each blush patch so shapes are applied from the
+    // original disc rather than compounding.
+    for (const side of ["L", "R"] as const) {
+      const b = clone.getObjectByName(`Blush.${side}`) ?? clone.getObjectByName(`Blush${side}`);
+      if (b instanceof THREE.Mesh) b.userData.base = b.geometry.clone();
     }
     // The GLB is authored z-up; stand it upright for three.js (y-up).
     clone.rotation.x = -Math.PI / 2;
@@ -350,10 +389,45 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
       else setScale(s, [1.25, 1.08, 1], "min", tailBase); // bushy: plumper
     });
 
-    // blush patches (hidden when the fox wears none)
+    // blush patches: reshape in the cheek plane, hidden when the fox wears none
     const showBlush = findBlushColor(parts.blushColor) !== "";
-    apply(n("Blush.L"), (b) => (b.visible = showBlush));
-    apply(n("Blush.R"), (b) => (b.visible = showBlush));
+    const map = BLUSH_SHAPES[parts.blush] ?? BLUSH_SHAPES.round;
+    for (const side of ["L", "R"] as const) {
+      const b = n(`Blush.${side}`);
+      if (!(b instanceof THREE.Mesh)) continue;
+      b.visible = showBlush;
+      const base = b.userData.base as THREE.BufferGeometry | undefined;
+      if (!base) continue;
+      const src = base.getAttribute("position");
+      const geo = base.clone();
+      const pos = geo.getAttribute("position") as THREE.BufferAttribute;
+      // the patch's own frame: x across the face, z up, y into the cheek
+      base.computeBoundingBox();
+      const bb = base.boundingBox!;
+      const c = bb.getCenter(new THREE.Vector3());
+      const rx = Math.max((bb.max.x - bb.min.x) / 2, 1e-6);
+      const rz = Math.max((bb.max.z - bb.min.z) / 2, 1e-6);
+      for (let i = 0; i < pos.count; i++) {
+        const u = (src.getX(i) - c.x) / rx;
+        const v = (src.getZ(i) - c.z) / rz;
+        const out = map(u, v);
+        if (!out) {
+          // collapse dropped vertices onto the centre so they leave no face
+          pos.setX(i, c.x);
+          pos.setZ(i, c.z);
+          continue;
+        }
+        pos.setX(i, c.x + out[0] * rx);
+        pos.setZ(i, c.z + out[1] * rz);
+      }
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+      b.geometry.dispose();
+      b.geometry = geo;
+      delete b.userData["anchor-center"];
+      delete b.userData["anchor-min"];
+      delete b.userData["anchor-max"];
+    }
 
     // fur: fluffy extras
     const fluffy = parts.fur === "fluffy";

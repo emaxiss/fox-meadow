@@ -456,6 +456,42 @@ function ChestFloof({ p }: { p: Palette }) {
 /* ---------------- avatar ---------------- */
 
 /** Zoomed viewBox focused on the head, used by face-module thumbnails. */
+function Blush({ x, shape, color }: { x: number; shape: string; color: string }) {
+  const y = 132;
+  const common = { fill: color, opacity: 0.5 };
+  switch (shape) {
+    case "oval":
+      return <ellipse cx={x} cy={y} rx={6.5} ry={10} {...common} />;
+    case "wide":
+      return <ellipse cx={x} cy={y} rx={13} ry={5} {...common} />;
+    case "heart":
+      return (
+        <path
+          d={`M${x},${y + 8} C${x - 11},${y - 1} ${x - 8},${y - 10} ${x - 3.5},${y - 7} L${x},${y - 4} L${x + 3.5},${y - 7} C${x + 8},${y - 10} ${x + 11},${y - 1} ${x},${y + 8} Z`}
+          {...common}
+        />
+      );
+    case "star": {
+      const pts = Array.from({ length: 10 }, (_, i) => {
+        const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+        const r = i % 2 === 0 ? 10 : 4.4;
+        return `${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`;
+      }).join(" ");
+      return <polygon points={pts} {...common} />;
+    }
+    case "stripes":
+      return (
+        <g {...common} stroke={color} strokeWidth="3" strokeLinecap="round" opacity={0.5}>
+          <line x1={x - 8} y1={y + 4} x2={x + 4} y2={y - 2} />
+          <line x1={x - 7} y1={y + 9} x2={x + 5} y2={y + 3} />
+          <line x1={x - 6} y1={y - 1} x2={x + 3} y2={y - 6} />
+        </g>
+      );
+    default:
+      return <circle cx={x} cy={y} r={9} {...common} />;
+  }
+}
+
 export const FACE_VIEWBOX = "76 0 168 184";
 export const FULL_VIEWBOX = "0 0 320 340";
 
@@ -523,8 +559,8 @@ export function FoxAvatar({
       <ellipse cx="160" cy="143" rx="29" ry="19" fill={p.belly} />
       {blush && (
         <>
-          <ellipse cx="118" cy="132" rx="9.5" ry="8" fill={blush} opacity="0.5" />
-          <ellipse cx="202" cy="132" rx="9.5" ry="8" fill={blush} opacity="0.5" />
+          <Blush x={118} shape={parts.blush} color={blush} />
+          <Blush x={202} shape={parts.blush} color={blush} />
         </>
       )}
       <g key={`eyes-${parts.eyes}-${parts.eyeColor}`} className={pop}>

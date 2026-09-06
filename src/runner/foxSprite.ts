@@ -353,10 +353,53 @@ export function drawFox(ctx: CanvasRenderingContext2D, parts: FoxParts, pose: Fo
   // blush
   if (p.blush) {
     ctx.fillStyle = p.blush;
+    ctx.strokeStyle = p.blush;
     ctx.globalAlpha = 0.7;
+    const bx = 16;
+    const by = -6;
     ctx.beginPath();
-    ctx.ellipse(16, -6, 4.5, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
+    switch (parts.blush) {
+      case "oval":
+        ctx.ellipse(bx, by, 3.4, 5.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case "wide":
+        ctx.ellipse(bx, by, 6.4, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case "heart":
+        ctx.moveTo(bx, by + 4);
+        ctx.bezierCurveTo(bx - 6, by - 1, bx - 4, by - 6, bx - 1.8, by - 3.6);
+        ctx.lineTo(bx, by - 2);
+        ctx.lineTo(bx + 1.8, by - 3.6);
+        ctx.bezierCurveTo(bx + 4, by - 6, bx + 6, by - 1, bx, by + 4);
+        ctx.fill();
+        break;
+      case "star":
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+          const r = i % 2 === 0 ? 5.4 : 2.4;
+          const px = bx + Math.cos(a) * r;
+          const py = by + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        break;
+      case "stripes":
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        for (let i = 0; i < 3; i++) {
+          ctx.moveTo(bx - 4, by + 2.6 - i * 2.6);
+          ctx.lineTo(bx + 2.5, by - 0.4 - i * 2.6);
+        }
+        ctx.stroke();
+        break;
+      default:
+        ctx.arc(bx, by, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+    }
     ctx.globalAlpha = 1;
   }
   drawEye(ctx, p, parts.eyes, 20, -21);

@@ -102,6 +102,15 @@ export const ACCENT_COLORS: PartOption[] = [
   ...FUR_COLORS.map((f) => ({ id: f.id, label: f.label })),
 ];
 
+export const BLUSH_SHAPES: PartOption[] = [
+  { id: "round", label: "Round" },
+  { id: "oval", label: "Oval" },
+  { id: "wide", label: "Wide" },
+  { id: "heart", label: "Heart" },
+  { id: "star", label: "Star" },
+  { id: "stripes", label: "Stripes" },
+];
+
 export interface BlushColor {
   id: string;
   label: string;
@@ -182,6 +191,7 @@ export interface FoxParts {
   earColor: string;
   pawColor: string;
   blushColor: string;
+  blush: string;
   name: string;
 }
 
@@ -205,6 +215,7 @@ export const SLOT_OPTIONS: Record<PartSlot, PartOption[]> = {
   earColor: ACCENT_COLORS,
   pawColor: PAW_COLORS,
   blushColor: BLUSH_COLORS,
+  blush: BLUSH_SHAPES,
 };
 
 export const DEFAULT_PARTS: FoxParts = {
@@ -224,6 +235,7 @@ export const DEFAULT_PARTS: FoxParts = {
   earColor: MATCH,
   pawColor: MATCH,
   blushColor: "peach",
+  blush: "round",
   name: "",
 };
 
@@ -312,6 +324,7 @@ export const MODULES: BuilderModule[] = [
       { slot: "ears", label: "Ears" },
       { slot: "mouth", label: "Mouth" },
       { slot: "nose", label: "Nose" },
+      { slot: "blush", label: "Blush" },
     ],
   },
   {
@@ -357,7 +370,7 @@ export function describeParts(parts: FoxParts): { body: PartChip[]; face: PartCh
       chip("tail", "Tail"),
       chip("fur", "Fur"),
     ],
-    face: [chip("eyes", "Eyes"), chip("ears", "Ears"), chip("mouth", "Mouth"), chip("nose", "Nose")],
+    face: [chip("eyes", "Eyes"), chip("ears", "Ears"), chip("mouth", "Mouth"), chip("nose", "Nose"), chip("blush", "Blush")],
     colors: [
       { label: "Fur", value: fur.label, swatch: fur.main },
       { label: "Belly", value: findBellyColor(parts.bellyColor).label, swatch: findBellyColor(parts.bellyColor).color },
