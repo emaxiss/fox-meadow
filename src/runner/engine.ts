@@ -9,8 +9,9 @@ export const FOX_X = 96;
 export const FOX_SIZE = 92;
 const FOX_HITBOX_INSET = 14;
 
-const GRAVITY = 2600;
-const JUMP_VELOCITY = 900;
+// lower gravity + a touch more launch = a long, floaty arc (~0.9 s hang)
+const GRAVITY = 2050;
+export const JUMP_VELOCITY = 920;
 const START_SPEED = 260;
 const MAX_SPEED = 560;
 const SPEED_ACCEL = 9;

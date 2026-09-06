@@ -2,7 +2,7 @@
 // articulated legs on the ground, a tuck-and-reach in the air, and a squash
 // on landing. Pure math so it can be unit-tested; foxSprite draws the result.
 
-import type { RunnerState } from "./engine";
+import { JUMP_VELOCITY, type RunnerState } from "./engine";
 
 /** World-pixels of ground covered per gallop stride. */
 export const STRIDE = 150;
@@ -69,8 +69,8 @@ export function foxPose(state: RunnerState, time: number): FoxPose {
   if (state.foxY > 0) {
     // airborne: stretch while rising, tilt nose-down as the fall speeds up.
     // k runs 0 at takeoff → 0.5 at the apex → 1 at full falling speed.
-    const rising = clamp01(state.velocity / 900);
-    const k = clamp01((900 - state.velocity) / 1800);
+    const rising = clamp01(state.velocity / JUMP_VELOCITY);
+    const k = clamp01((JUMP_VELOCITY - state.velocity) / (2 * JUMP_VELOCITY));
     const rotation = Math.max(-0.22, Math.min(0.26, -state.velocity * 0.0003));
     return {
       bounce: 0,
