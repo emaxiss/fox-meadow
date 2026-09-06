@@ -19,7 +19,7 @@ import {
 import { foxPose } from "./pose";
 import { drawFox } from "./foxSprite";
 import { ensureAudio, isMusicOn, music, setMusicOn, sfx } from "./sound";
-import { findScene } from "../foxes/foxes";
+import { RUN_SCENES, findRunScene, loadSceneId, saveSceneId, type RunScene } from "./scenes";
 import type { FoxParts } from "../parts/parts";
 
 export const BEST_KEY = "create-your-own-fox:best";
@@ -82,7 +82,8 @@ function saveBest(value: number) {
 
 const TREELINE = [0, 130, 210, 360, 470, 600, 690, 820, 930];
 
-function drawTreeline(ctx: CanvasRenderingContext2D, distance: number, ground: string) {
+function drawTreeline(ctx: CanvasRenderingContext2D, distance: number, scene: RunScene) {
+  if (scene.treeline === "none") return;
   const span = 1040;
   const baseY = WORLD_H - GROUND_H + 2;
   const scroll = (distance * 0.35) % span;
@@ -92,10 +93,49 @@ function drawTreeline(ctx: CanvasRenderingContext2D, distance: number, ground: s
     const x = ((tx - scroll) % span + span) % span - 60;
     const h = 74 + ((i * 37) % 40);
     const r = 24 + ((i * 13) % 12);
-    ctx.fillStyle = "#8B6A4B";
+    if (scene.treeline === "cactus") {
+      // saguaro: a tall trunk with two raised arms
+      ctx.fillStyle = scene.treeColor;
+      const w = 14 + (i % 3) * 2;
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, baseY - h * 0.9, w, h * 0.9, w / 2);
+      ctx.roundRect(x - w * 1.6, baseY - h * 0.55, w * 0.75, h * 0.35, w / 2);
+      ctx.roundRect(x - w * 1.6, baseY - h * 0.55, w * 1.3, w * 0.75, w / 3);
+      ctx.roundRect(x + w * 0.85, baseY - h * 0.7, w * 0.75, h * 0.4, w / 2);
+      ctx.roundRect(x + w * 0.3, baseY - h * 0.45, w * 1.3, w * 0.75, w / 3);
+      ctx.fill();
+      return;
+    }
+    ctx.fillStyle = scene.trunkColor;
     ctx.fillRect(x - 5, baseY - h * 0.55, 10, h * 0.55);
-    ctx.fillStyle = ground;
+    ctx.fillStyle = scene.treeColor;
     ctx.beginPath();
+    if (scene.treeline === "pine") {
+      // three stacked tiers, snow-dusted
+      for (let t = 0; t < 3; t++) {
+        const ty = baseY - h * 0.35 - t * h * 0.22;
+        const tw = r * (1.4 - t * 0.35);
+        ctx.moveTo(x - tw, ty);
+        ctx.lineTo(x, ty - h * 0.36);
+        ctx.lineTo(x + tw, ty);
+        ctx.closePath();
+      }
+      ctx.fill();
+      if (scene.weather === "snow") {
+        ctx.fillStyle = "rgba(255,255,255,0.8)";
+        for (let t = 0; t < 3; t++) {
+          const ty = baseY - h * 0.35 - t * h * 0.22;
+          const tw = r * (1.4 - t * 0.35);
+          ctx.beginPath();
+          ctx.moveTo(x - tw * 0.5, ty - h * 0.18);
+          ctx.lineTo(x, ty - h * 0.36);
+          ctx.lineTo(x + tw * 0.5, ty - h * 0.18);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      return;
+    }
     ctx.arc(x, baseY - h * 0.55, r, 0, Math.PI * 2);
     ctx.arc(x - r * 0.6, baseY - h * 0.45, r * 0.75, 0, Math.PI * 2);
     ctx.arc(x + r * 0.6, baseY - h * 0.48, r * 0.7, 0, Math.PI * 2);
@@ -276,14 +316,14 @@ function drawObstacle(ctx: CanvasRenderingContext2D, o: Obstacle) {
   }
 }
 
-function drawSun(ctx: CanvasRenderingContext2D) {
+function drawSun(ctx: CanvasRenderingContext2D, sun: NonNullable<RunScene["sun"]>) {
   const glow = ctx.createRadialGradient(660, 70, 10, 660, 70, 90);
-  glow.addColorStop(0, "rgba(255,244,200,0.95)");
-  glow.addColorStop(0.35, "rgba(255,236,170,0.55)");
-  glow.addColorStop(1, "rgba(255,236,170,0)");
+  glow.addColorStop(0, `rgba(${sun.glow},0.95)`);
+  glow.addColorStop(0.35, `rgba(${sun.glow},0.55)`);
+  glow.addColorStop(1, `rgba(${sun.glow},0)`);
   ctx.fillStyle = glow;
   ctx.fillRect(560, -20, 200, 180);
-  ctx.fillStyle = "#FFF1B8";
+  ctx.fillStyle = sun.color;
   ctx.beginPath();
   ctx.arc(660, 70, 26, 0, Math.PI * 2);
   ctx.fill();
@@ -298,12 +338,12 @@ const NEAR_HILLS = [
   [0, 70], [110, 104], [230, 82], [340, 118], [470, 90], [580, 112], [700, 78], [820, 108], [930, 84],
 ] as const;
 
-function drawMountains(ctx: CanvasRenderingContext2D, distance: number) {
+function drawMountains(ctx: CanvasRenderingContext2D, distance: number, scene: RunScene) {
   const horizon = WORLD_H - GROUND_H + 4;
   const span = 1000;
   // far range: cool, hazy, snow-capped
   const farScroll = (distance * 0.06) % span;
-  ctx.fillStyle = "#A9B7D6";
+  ctx.fillStyle = scene.farMountain;
   ctx.beginPath();
   ctx.moveTo(-100, horizon);
   for (let rep = -1; rep <= 1; rep++) {
@@ -315,8 +355,8 @@ function drawMountains(ctx: CanvasRenderingContext2D, distance: number) {
   ctx.closePath();
   ctx.fill();
   // snow caps on the taller peaks
-  ctx.fillStyle = "rgba(255,255,255,0.9)";
-  for (let rep = -1; rep <= 1; rep++) {
+  ctx.fillStyle = scene.snowcap ?? "transparent";
+  for (let rep = -1; rep <= (scene.snowcap ? 1 : -2); rep++) {
     FAR_PEAKS.forEach(([px, ph], i) => {
       if (ph < 160) return;
       const prev = FAR_PEAKS[(i + FAR_PEAKS.length - 1) % FAR_PEAKS.length];
@@ -340,7 +380,7 @@ function drawMountains(ctx: CanvasRenderingContext2D, distance: number) {
   }
   // near hills: deeper, greener, no snow
   const nearScroll = (distance * 0.14) % span;
-  ctx.fillStyle = "#7FA07A";
+  ctx.fillStyle = scene.nearHill;
   ctx.beginPath();
   ctx.moveTo(-100, horizon + 10);
   for (let rep = -1; rep <= 1; rep++) {
@@ -357,8 +397,8 @@ function drawMountains(ctx: CanvasRenderingContext2D, distance: number) {
   ctx.fill();
   // soft haze where the hills meet the horizon
   const haze = ctx.createLinearGradient(0, horizon - 40, 0, horizon + 4);
-  haze.addColorStop(0, "rgba(233,246,227,0)");
-  haze.addColorStop(1, "rgba(233,246,227,0.85)");
+  haze.addColorStop(0, `rgba(${scene.haze},0)`);
+  haze.addColorStop(1, `rgba(${scene.haze},0.85)`);
   ctx.fillStyle = haze;
   ctx.fillRect(0, horizon - 40, WORLD_W, 44);
 }
@@ -373,14 +413,14 @@ function puff(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
   ctx.fill();
 }
 
-function drawClouds(ctx: CanvasRenderingContext2D, time: number) {
+function drawClouds(ctx: CanvasRenderingContext2D, time: number, cloud: NonNullable<RunScene["clouds"]>) {
   // back layer: small, slow, faint; front layer: bigger, quicker, brighter
   const layers = [
     { speed: 9, alpha: 0.55, scale: 0.7, ys: [48, 96, 70, 118], count: 4, span: 1120 },
     { speed: 20, alpha: 0.85, scale: 1, ys: [62, 132, 40], count: 3, span: 1180 },
   ];
   for (const l of layers) {
-    ctx.fillStyle = `rgba(255,255,255,${l.alpha})`;
+    ctx.fillStyle = `rgba(${cloud.color},${l.alpha * cloud.alpha})`;
     for (let i = 0; i < l.count; i++) {
       const x = ((i * (l.span / l.count) + 120 - time * l.speed) % l.span + l.span) % l.span - 100;
       puff(ctx, x, l.ys[i % l.ys.length], l.scale * (0.85 + (i % 2) * 0.3));
@@ -411,32 +451,78 @@ function drawBirds(ctx: CanvasRenderingContext2D, time: number) {
   });
 }
 
+/** Falling snow, slanting rain or wind-blown sand, deterministic per index. */
+function drawWeather(ctx: CanvasRenderingContext2D, time: number, scene: RunScene) {
+  if (scene.weather === "none") return;
+  const wrap = (v: number, m: number) => ((v % m) + m) % m;
+  if (scene.weather === "snow") {
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    for (let i = 0; i < 70; i++) {
+      const speed = 28 + (i % 5) * 9;
+      const x = wrap(i * 137 + Math.sin(time * 0.8 + i) * 18 - time * 12, WORLD_W + 20) - 10;
+      const y = wrap(i * 91 + time * speed, WORLD_H + 10) - 5;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.6 + (i % 3) * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return;
+  }
+  if (scene.weather === "rain") {
+    ctx.strokeStyle = "rgba(225,238,248,0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let i = 0; i < 90; i++) {
+      const x = wrap(i * 53 - time * 240, WORLD_W + 40) - 20;
+      const y = wrap(i * 97 + time * 620, WORLD_H + 40) - 20;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 5, y + 16);
+    }
+    ctx.stroke();
+    // splashes at the ground line
+    ctx.fillStyle = "rgba(225,238,248,0.45)";
+    for (let i = 0; i < 12; i++) {
+      const x = wrap(i * 71 - time * 300, WORLD_W);
+      const p = wrap(time * 3 + i * 0.37, 1);
+      ctx.beginPath();
+      ctx.ellipse(x, WORLD_H - GROUND_H + 4, 3 + p * 6, 1.5 + p * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return;
+  }
+  // sand: quick low streaks blown along the ground
+  ctx.fillStyle = "rgba(255,236,190,0.55)";
+  for (let i = 0; i < 40; i++) {
+    const x = wrap(i * 113 - time * (220 + (i % 4) * 60), WORLD_W + 40) - 20;
+    const y = WORLD_H - GROUND_H - 6 - ((i * 29) % 110) + Math.sin(time * 4 + i) * 4;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 5 + (i % 3) * 2, 1.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawScene(
   ctx: CanvasRenderingContext2D,
   state: RunnerState,
   parts: FoxParts,
+  scene: RunScene,
   time: number,
   dust: Dust[],
 ) {
-  const scene = findScene("meadow") ?? {
-    sky: ["#BEE3F7", "#E9F6E3"] as [string, string],
-    ground: "#8FC96A",
-  };
-
   const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H);
   sky.addColorStop(0, scene.sky[0]);
   sky.addColorStop(1, scene.sky[1]);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-  // sun, far and near mountain ranges, two cloud layers and a few birds
-  drawSun(ctx);
-  drawMountains(ctx, state.distance);
-  drawClouds(ctx, time);
-  drawBirds(ctx, time);
+  // sun, far and near mountain ranges, cloud layers and (some days) birds
+  if (scene.sun) drawSun(ctx, scene.sun);
+  drawMountains(ctx, state.distance, scene);
+  if (scene.clouds) drawClouds(ctx, time, scene.clouds);
+  if (scene.birds) drawBirds(ctx, time);
 
   // rolling hill behind the ground
-  ctx.fillStyle = scene.ground;
+  ctx.fillStyle = scene.rollingHill;
   ctx.globalAlpha = 0.45;
   ctx.beginPath();
   ctx.ellipse(WORLD_W * 0.3, WORLD_H - GROUND_H + 24, 260, 70, 0, Math.PI, 0);
@@ -451,7 +537,7 @@ function drawScene(
   ctx.fillRect(0, WORLD_H - GROUND_H, WORLD_W, 5);
 
   // parallax treeline behind the ground (scrolls at a third of the speed)
-  drawTreeline(ctx, state.distance, scene.ground);
+  drawTreeline(ctx, state.distance, scene);
 
   // obstacles
   for (const o of state.obstacles) drawObstacle(ctx, o);
@@ -459,7 +545,7 @@ function drawScene(
   // dust puffs kicked up by the run (drawn behind the fox)
   for (const p of dust) {
     const fade = 1 - p.life / p.maxLife;
-    ctx.fillStyle = `rgba(255, 250, 240, ${0.5 * fade})`;
+    ctx.fillStyle = `rgba(${scene.dust}, ${0.5 * fade})`;
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, p.r, p.r * 0.7, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -473,6 +559,8 @@ function drawScene(
   ctx.translate(FOX_X + FOX_SIZE / 2, feetY);
   drawFox(ctx, parts, pose);
   ctx.restore();
+
+  drawWeather(ctx, time, scene);
 
   // score (white halo keeps it readable on every scene)
   ctx.font = "800 26px Figtree, system-ui, sans-serif";
@@ -503,6 +591,12 @@ export function RunnerGame({
   const [best, setBest] = useState(() => record ?? loadBest());
   const statusRef = useRef(status);
   const perFox = record !== undefined;
+  const [sceneId, setSceneId] = useState(loadSceneId);
+  const sceneRef = useRef(findRunScene(sceneId));
+  useEffect(() => {
+    sceneRef.current = findRunScene(sceneId);
+    saveSceneId(sceneId);
+  }, [sceneId]);
   const onScoreRef = useRef(onScore);
   useEffect(() => {
     onScoreRef.current = onScore;
@@ -560,7 +654,7 @@ export function RunnerGame({
         setStatus("gameover");
         statusRef.current = "gameover";
       }
-      drawScene(ctx, next, parts, now / 1000, dust);
+      drawScene(ctx, next, parts, sceneRef.current, now / 1000, dust);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -687,6 +781,20 @@ export function RunnerGame({
                 {finalScore} m{finalScore >= best && finalScore > 0 ? " — new best!" : ""}
               </p>
             )}
+            <div className="scene-picker" role="radiogroup" aria-label="Where to run">
+              {RUN_SCENES.map((sc) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={sc.id === sceneId}
+                  className={`scene-chip${sc.id === sceneId ? " selected" : ""}`}
+                  onClick={() => setSceneId(sc.id)}
+                >
+                  <span aria-hidden>{sc.emoji}</span> {sc.label}
+                </button>
+              ))}
+            </div>
             <button type="button" className="save-btn" onClick={press}>
               {status === "ready" ? "Start running!" : "Try again"}
             </button>
