@@ -12,6 +12,9 @@ either one silently breaks customisation with no error.
 | `art/blender/cartoon_fox.blend` | The editable working file |
 | `art/blender/split_sculpt_fox.py` | Rebuilds the GLB from the sculpt |
 | `art/blender/sculpt-pass/` | The original sculpt plus its progress renders (~53 MB, untracked) |
+| `public/models/meadow_kit.glb` | The meadow scenery kit. y-up, 14k tris, 275 KB. **Generated — do not hand-edit.** |
+| `art/blender/build_meadow_kit.py` | Builds the kit from primitives, headless |
+| `art/blender/meadow_kit.blend` | The kit, saved after the build, laid out in a row |
 
 ## Regenerating the GLB
 
@@ -78,3 +81,42 @@ mistake cost several iterations on the mouth.
 **Shared materials.** Tail, ear and paw nodes are given private material clones
 at load time (see `OWN_MATERIAL`) so they can be recoloured independently while
 everything else keeps sharing.
+
+## The meadow kit
+
+Seventeen props, each one object per material so the app can draw it as a
+single `InstancedMesh`:
+
+| Objects | Nominal size | Notes |
+| --- | --- | --- |
+| `TreeRound_Trunk/_Crown` | 9 tall | plump asymmetric crown |
+| `TreePine_Trunk/_Crown` | 11 tall | soft stacked tiers |
+| `TreeBroad_Trunk/_Crown` | 8 tall | wide, layered, low |
+| `Oak_Trunk/_Crown` | 16 tall | the landmark; one instance |
+| `Bush` | 1.4 tall | also scaled up and lifted as clouds |
+| `Rock_A`, `Rock_B` | ~1 | displaced icospheres |
+| `Acorn_Nut`, `Acorn_Cap` | 0.5 tall | instanced per acorn, bob and spin per frame |
+| `Flower_Stem/_Petal/_Center`, `Clover` | ~0.4 | ground cover |
+
+Trees are instanced at `h / nominal` so the generator's height drives scale.
+Rebuild with:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b \
+  --python art/blender/build_meadow_kit.py -- public/models/meadow_kit.glb
+```
+
+The shapes come from unioning primitives with a **voxel remesh** and then
+smoothing, which is what makes them read as sculpted rather than primitive.
+Keep object names exact: `WorldScene.tsx` looks them up by name.
+
+## Gait
+
+The fox GLB has no rig. In the meadow, `FoxModel` takes a `motion` ref
+(`FoxMotion`: phase, stride, bob, wag) and, every frame, rotates each leg and
+paw about a **hip pivot** derived from the top of the leg's own bounding box,
+and each tail segment about the tail root. This is layered on top of the style
+pass: the effect records each node's rest position and scale in
+`userData.rest`, and the frame loop composes the rotation as
+`P = rest.p + S·pivot − R·(S·pivot)` so the pivot stays fixed whatever the
+part scale is. Diagonal pairs (FL+BR, FR+BL) move together, a trot.

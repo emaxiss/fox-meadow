@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 
 /** Screen-space stick: x right, y forward, both in [-1, 1]. */
 export interface Stick {
@@ -21,9 +21,8 @@ const MOVE_KEYS = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space",
 ]);
 
-/** Tracks held keys on window; returns a stable controls ref. */
-export function useControls(): RefObject<Controls> {
-  const ref = useRef<Controls>(createControls());
+/** Tracks held keys on window into the caller's controls ref. */
+export function useControls(ref: RefObject<Controls>): void {
   useEffect(() => {
     const c = ref.current;
     const down = (e: KeyboardEvent) => {
@@ -40,8 +39,7 @@ export function useControls(): RefObject<Controls> {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, []);
-  return ref;
+  }, [ref]);
 }
 
 /** Combine keyboard + touch stick into one screen-space move request. */

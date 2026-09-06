@@ -1,8 +1,8 @@
 # Create Your Own Fox
 
-Build a fox in a 3D avatar maker, then take it for a run in an endless-runner
-mini-game. Your foxes and their best runs are remembered next time you open the
-page.
+Build a fox in a 3D avatar maker, then take it into two games: an endless
+runner and a 3D meadow to explore. Your foxes and their best runs are
+remembered next time you open the page.
 
 No backend, no login, no install. Open the URL and play. Works on desktop,
 tablet and phone.
@@ -27,13 +27,20 @@ rocks, stumps, bushes, logs, dug holes and sleeping dogs across four scenes.
 
 ![Mid-jump over a log](docs/images/runner-jump.png)
 
+**A meadow.** The same 3D fox, walking and running through a woodland clearing
+with a sandy trail, groves, an old oak, and 24 acorns to find. Scenery is a
+kit modelled in Blender; the fox trots with a procedural gait.
+
+![Exploring the meadow](docs/images/meadow.png)
+
 ## How to play
 
 ### Avatar maker
 
 Work through the three tabs — **Body**, **Face**, **Colors** — and the preview
 updates live. **Surprise me!** randomises everything. **Save my fox** adds it to
-your collection. **Play!** takes it straight to the runner without saving.
+your collection. **Play!** takes it straight to the runner and **Explore** into
+the meadow, neither one saving a new fox.
 
 ### Runner
 
@@ -57,6 +64,21 @@ Lunging forward in the air buys distance.
 
 **Sound** is synthesised in the browser, so nothing is downloaded. Effects are
 always on; music is opt-in via the note button and off by default.
+
+### Meadow
+
+Follow the sandy trail from the spawn to the old oak; acorns line the trail and
+a few more are hidden off it. The camera follows behind and eases round as you
+turn, so steering is always relative to what you see.
+
+| Input | Action |
+| --- | --- |
+| `W A S D` / arrows | Wander |
+| `Shift` | Run |
+| Drag anywhere on the view | Steer on touch (push past the ring to run) |
+
+Collect all 24 and the run ends with your time. Trees, rocks, bushes and the
+oak are solid; the forest ring is the edge of the world.
 
 ## Getting started
 
@@ -93,7 +115,7 @@ Open the printed local URL.
 - **Canvas 2D** — the runner, drawn procedurally
 - **WebAudio** — all music and effects, synthesised
 - **localStorage** — persistence, sanitised on read
-- **Vitest + Testing Library** — 113 tests
+- **Vitest + Testing Library** — 118 tests
 
 ## Project structure
 
@@ -118,10 +140,16 @@ src/
     RunnerGame.tsx           # canvas rendering, input, HUD
   state/
     partsStore.ts            # current fox + saved collection + best runs
-  world/                     # parked 3D-world prototype (not wired up)
+  world/
+    world.ts                 # pure meadow logic: terrain, trail, level gen, movement, pickup
+    input.ts                 # keyboard + touch stick
+    audio.ts                 # pickup blip and fanfare
+    WorldScene.tsx           # the R3F scene: instanced kit, terrain, fox actor, follow camera
+    MeadowGame.tsx           # the explore screen: HUD, stick, timer, completion
 public/
   models/cartoon_fox.glb     # the fox model (generated — see docs/MODEL.md)
-art/blender/                 # the Blender source and the split script
+  models/meadow_kit.glb      # the scenery kit (generated — see docs/MODEL.md)
+art/blender/                 # the Blender sources, the fox split script, the kit builder
 ```
 
 ### Architecture notes
@@ -140,6 +168,12 @@ saved by an older build never crashes a newer one.
 
 **The gallery shares one WebGL context.** Every card renders through a single
 `<Canvas>` using drei's `View`, rather than one context per card.
+
+**The meadow is instanced.** Every prop in the scene is one `InstancedMesh` per
+kit mesh, so a few hundred trees, bushes and flowers cost a dozen draw calls.
+The ground is one displaced plane with the trail painted into its vertex
+colours; the fox is the builder's GLB with a procedural trot layered on top of
+its part scaling (`FoxMotion` in `FoxModel.tsx`).
 
 ## Dev workflow
 

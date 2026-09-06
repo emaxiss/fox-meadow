@@ -106,9 +106,11 @@ function OptionGrid({
 
 export function PartsBuilder({
   onPlay,
+  onExplore,
   onGallery,
 }: {
   onPlay?: () => void;
+  onExplore?: () => void;
   onGallery?: () => void;
 }) {
   const parts = usePartsStore((s) => s.parts);
@@ -171,6 +173,18 @@ export function PartsBuilder({
                   }}
                 >
                   Play! 🏃
+                </button>
+              )}
+              {onExplore && (
+                <button
+                  type="button"
+                  className="explore-btn"
+                  onClick={() => {
+                    saveDraft();
+                    onExplore();
+                  }}
+                >
+                  Explore 🌳
                 </button>
               )}
               {savedFlash && (

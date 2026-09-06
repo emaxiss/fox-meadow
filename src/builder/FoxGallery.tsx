@@ -9,6 +9,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 interface Props {
   onEdit: (id: string) => void;
   onPlay: (id: string) => void;
+  onExplore: (id: string) => void;
   onNew: () => void;
   onBack: () => void;
 }
@@ -36,6 +37,7 @@ function FoxCard({
   current,
   onEdit,
   onPlay,
+  onExplore,
   onDelete,
 }: {
   fox: SavedFox;
@@ -43,6 +45,7 @@ function FoxCard({
   current: boolean;
   onEdit: () => void;
   onPlay: () => void;
+  onExplore: () => void;
   onDelete: () => void;
 }) {
   const name = fox.parts.name.trim() || "Unnamed fox";
@@ -85,6 +88,9 @@ function FoxCard({
         <button type="button" className="play-btn" onClick={onPlay}>
           Play 🏃
         </button>
+        <button type="button" className="explore-btn" onClick={onExplore}>
+          Explore 🌳
+        </button>
         <button type="button" className="surprise-btn" onClick={onEdit}>
           Edit
         </button>
@@ -97,7 +103,7 @@ function FoxCard({
 }
 
 /** Every saved fox as a wide card with a live 3D view, its attributes and its record. */
-export function FoxGallery({ onEdit, onPlay, onNew, onBack }: Props) {
+export function FoxGallery({ onEdit, onPlay, onExplore, onNew, onBack }: Props) {
   const saved = usePartsStore((s) => s.saved);
   const currentId = usePartsStore((s) => s.currentId);
   const removeFox = usePartsStore((s) => s.removeFox);
@@ -130,6 +136,7 @@ export function FoxGallery({ onEdit, onPlay, onNew, onBack }: Props) {
               current={fox.id === currentId}
               onEdit={() => onEdit(fox.id)}
               onPlay={() => onPlay(fox.id)}
+              onExplore={() => onExplore(fox.id)}
               onDelete={() => setPendingDelete(fox)}
             />
           ))}

@@ -5,7 +5,7 @@ planned up front beyond the first spec — each stage happened because the
 previous one was in front of us and something about it was worth improving.
 
 This document is the trail of that, so the next stage has somewhere to start
-from. Stage 6 onwards is intentionally empty.
+from. Stage 7 onwards is intentionally empty.
 
 ---
 
@@ -106,7 +106,7 @@ from the geometry, not from constants.
 
 ---
 
-## Stage 5 — The runner grows up (current)
+## Stage 5 — The runner grows up
 
 The runner caught up with the builder.
 
@@ -140,14 +140,57 @@ catch you or when you hit something else.
 
 ---
 
-## Stage 6 — Next
+## Stage 6 — The meadow (current)
+
+The second game. The runner stayed exactly as it was; the meadow is a separate
+screen reached from **Explore** in the builder and on every gallery card.
+
+**Where it came from.** A separate review pass (concept art, a six-layer depth
+study and a written recommendation) argued for one compact, cozy clearing
+around the existing fox: a sandy S-trail, grove clusters, one big oak as the
+landmark, warm key light with cool fill, and the fox as the strongest warm
+accent. That review also pointed at the parked `src/world/` logic and said
+"reuse this, don't restart" — so it was reused, and gained a trail, a
+landmark, bushes and camera-relative input.
+
+**The scenery is a Blender kit.** Rather than sphere-and-cone trees, seventeen
+props were modelled headless in Blender
+([`art/blender/build_meadow_kit.py`](../art/blender/build_meadow_kit.py)):
+three tree families, the oak, two rocks, a bush, an acorn, a flower and clover.
+Each is primitives unioned with a voxel remesh and smoothed into a rounded,
+asymmetric mass, one object per material so the app can instance them. The
+whole kit is 14k triangles and 275 KB.
+
+**The fox walks.** The GLB has no rig, and a fox sliding across a meadow with
+frozen legs would have looked worse than the 2D runner. Instead each leg and
+paw rotates from a hip pivot derived from its own geometry, layered on top of
+the anchored part scaling the builder already does, in diagonal pairs at a
+rate tied to distance covered. The tail wags from its root the same way.
+
+**The loop.** Spawn, follow the trail, collect 14 acorns along it and 10
+hidden off it, reach the oak, see your time. Keyboard or a drag-anywhere touch
+stick. The camera follows from behind, eases round as you turn, and pulls in
+when a crown would otherwise swallow it.
+
+**What was deferred from the concept:** the brook and bridge (pure scenery, not
+in the generator), 3D option thumbnails, and a 3D side-view runner.
+
+---
+
+## Stage 7 — Next
 
 Deliberately open. The natural directions from here:
 
-**The 3D world.** Started and parked. `src/world/` holds a movement/input/audio
-prototype for a walk-run-collect world, unwired from the app. The intent was
-always to graduate the fox out of a side-scroller. It stopped because the runner
-was the better thing to finish first.
+**Finish the concept.** The brook and footbridge, a second grove family with
+broad leaves, distance fog tuned against the hills, and a time-of-day pass.
+
+**Persist the meadow.** Best acorn time per fox, next to the runner's best run
+on the gallery card. The store pattern (`recordBest`) is already there.
+
+**A rig.** The procedural trot works, but a real walk/run cycle with planted
+feet and turn blending would need a skinned fox. That is a modelling task with
+one hard constraint: the builder's per-part scaling must keep working on the
+rigged mesh.
 
 **Bringing shapes to the 2D renderers.** The four mouth styles and eight eye
 styles exist in 3D, but [`src/parts/FoxAvatar.tsx`](../src/parts/FoxAvatar.tsx)
@@ -165,6 +208,10 @@ config so a fox can travel without a backend.
 [`src/parts/parts.ts`](../src/parts/parts.ts) is structured to take new slots,
 and `FoxModel` already handles per-part material isolation.
 
+**Profiling.** The provisional targets were 60 fps desktop and a stable 30
+fps on a midrange phone. Neither has been measured yet; the meadow enables
+2048px shadow maps and a 200×200 terrain, which are the first knobs to turn.
+
 ### If you are adding a stage
 
 The patterns that have held up across all five stages, and are worth keeping:
@@ -178,3 +225,6 @@ The patterns that have held up across all five stages, and are worth keeping:
 - **One canvas for many 3D views.** The gallery renders every card through a
   single WebGL context using drei's `View`, which is what keeps a long list of
   foxes from exhausting context limits.
+- **Scenery is generated, never hand-placed.** Both the fox and the meadow kit
+  come out of Blender scripts that can be re-run; the level comes out of a
+  seeded generator. Nothing in the world is a one-off.

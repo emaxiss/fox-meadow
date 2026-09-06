@@ -1,26 +1,78 @@
 import { describe, it, expect } from "vitest";
 import {
   ACORN_COUNT,
+  LANDMARK,
+  LANDMARK_RADIUS,
+  PATH_CONTROL,
+  PATH_HALF_WIDTH,
+  TRAIL_ACORNS,
   WORLD_RADIUS,
   RUN_SPEED,
   WALK_SPEED,
   collectNearby,
+  distanceToPath,
   formatTime,
   generateLevel,
+  samplePath,
   stepPlayer,
+  toWorldMove,
   START_PLAYER,
 } from "./world";
 
-describe("generateLevel", () => {
-  it("is deterministic and places every acorn inside the meadow, clear of trees", () => {
-    const a = generateLevel(3);
-    const b = generateLevel(3);
-    expect(a.acorns).toEqual(b.acorns);
-    expect(a.acorns).toHaveLength(ACORN_COUNT);
-    for (const acorn of a.acorns) {
-      expect(Math.hypot(acorn.x, acorn.z)).toBeLessThan(WORLD_RADIUS);
-      for (const t of a.trees) expect(Math.hypot(t.x - acorn.x, t.z - acorn.z)).toBeGreaterThan(2.5);
+describe("samplePath", () => {
+  it("runs from the first control point to the last, about a unit apart", () => {
+    const path = samplePath(1);
+    const first = PATH_CONTROL[0];
+    const last = PATH_CONTROL[PATH_CONTROL.length - 1];
+    expect(path[0]).toEqual(first);
+    expect(path[path.length - 1]).toEqual(last);
+    for (let i = 1; i < path.length; i++) {
+      const d = Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+      expect(d).toBeLessThan(1.6);
     }
+  });
+});
+
+describe("generateLevel", () => {
+  const level = generateLevel(3);
+
+  it("is deterministic and places every acorn inside the meadow, clear of trees", () => {
+    const again = generateLevel(3);
+    expect(again.acorns).toEqual(level.acorns);
+    expect(level.acorns).toHaveLength(ACORN_COUNT);
+    for (const acorn of level.acorns) {
+      expect(Math.hypot(acorn.x, acorn.z)).toBeLessThan(WORLD_RADIUS);
+      for (const t of level.trees) expect(Math.hypot(t.x - acorn.x, t.z - acorn.z)).toBeGreaterThan(2.5);
+    }
+  });
+
+  it("lines the trail with acorns and keeps the rest off it", () => {
+    const onTrail = level.acorns.filter((a) => distanceToPath(a.x, a.z, level.path) <= PATH_HALF_WIDTH);
+    expect(onTrail.length).toBeGreaterThanOrEqual(TRAIL_ACORNS - 2);
+    const side = level.acorns.slice(TRAIL_ACORNS);
+    for (const a of side) expect(distanceToPath(a.x, a.z, level.path)).toBeGreaterThan(4);
+  });
+
+  it("keeps trees, rocks and bushes off the trail and away from the oak", () => {
+    const inner = level.trees.filter((t) => Math.hypot(t.x, t.z) < WORLD_RADIUS);
+    for (const t of inner) {
+      expect(distanceToPath(t.x, t.z, level.path)).toBeGreaterThan(4);
+      expect(Math.hypot(t.x - LANDMARK.x, t.z - LANDMARK.z)).toBeGreaterThan(8);
+    }
+    for (const r of level.rocks) expect(distanceToPath(r.x, r.z, level.path)).toBeGreaterThan(3);
+    for (const b of level.bushes) expect(distanceToPath(b.x, b.z, level.path)).toBeGreaterThan(PATH_HALF_WIDTH + 1);
+    expect(level.bushes.length).toBeGreaterThan(20);
+    expect(level.landmark).toEqual(LANDMARK);
+  });
+});
+
+describe("toWorldMove", () => {
+  it("maps the stick relative to the camera yaw", () => {
+    expect(toWorldMove(0, 1, 0).dz).toBeCloseTo(1);
+    expect(toWorldMove(1, 0, 0).dx).toBeCloseTo(1);
+    const turned = toWorldMove(0, 1, Math.PI / 2);
+    expect(turned.dx).toBeCloseTo(1);
+    expect(turned.dz).toBeCloseTo(0);
   });
 });
 
@@ -42,6 +94,16 @@ describe("stepPlayer", () => {
     expect(Math.hypot(s.x, s.z - 3)).toBeGreaterThanOrEqual(1.9);
     const far = stepPlayer({ x: WORLD_RADIUS, z: 0, heading: 0, speed: 0 }, { dx: 1, dz: 0, run: true }, 1, empty);
     expect(Math.hypot(far.x, far.z)).toBeLessThanOrEqual(WORLD_RADIUS - 1 + 1e-9);
+  });
+  it("cannot walk into the oak", () => {
+    const level = { ...empty, landmark: LANDMARK };
+    const s = stepPlayer(
+      { x: LANDMARK.x, z: LANDMARK.z - 3, heading: 0, speed: 0 },
+      { dx: 0, dz: 1, run: true },
+      0.1,
+      level,
+    );
+    expect(Math.hypot(s.x - LANDMARK.x, s.z - LANDMARK.z)).toBeGreaterThanOrEqual(LANDMARK_RADIUS - 1e-9);
   });
 });
 

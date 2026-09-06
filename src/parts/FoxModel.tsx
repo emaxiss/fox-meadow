@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -232,7 +232,40 @@ const BLUSH_SHAPES: Record<string, BlushMap> = {
   },
 };
 
-export function FoxModel({ parts }: { parts: FoxParts }) {
+/**
+ * Locomotion driven from outside (the meadow): legs swing from the hip by
+ * `stride` × sin(phase) in diagonal pairs, the body rides `bob` (model units)
+ * and the tail wags by `wag` radians. Written every frame by the world sim.
+ */
+export interface FoxMotion {
+  phase: number;
+  stride: number;
+  bob: number;
+  wag: number;
+}
+
+interface Rest {
+  p: THREE.Vector3;
+  s: THREE.Vector3;
+  pivot: THREE.Vector3;
+}
+const LEGS = ["FL", "FR", "BL", "BR"] as const;
+const swingE = new THREE.Euler();
+const swingP = new THREE.Vector3();
+const swingR = new THREE.Vector3();
+/** Rotate a baked-geometry mesh about its recorded pivot, on top of the rest
+ *  transform the style pass computed. */
+function swing(node: THREE.Object3D | undefined, rx: number, rz: number) {
+  const rest = node?.userData.rest as Rest | undefined;
+  if (!node || !rest) return;
+  swingE.set(rx, 0, rz);
+  swingP.copy(rest.pivot).multiply(rest.s);
+  swingR.copy(swingP).applyEuler(swingE);
+  node.rotation.copy(swingE);
+  node.position.copy(rest.p).add(swingP).sub(swingR);
+}
+
+export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObject<FoxMotion | null> }) {
   const { scene } = useGLTF(MODEL_URL);
 
   // Clone so we can mutate materials/transforms without touching the cache.
@@ -511,6 +544,11 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
         setScale(l, [1, 1, 1]);
         setScale(p, [1, 1, 1]);
       }
+      // the gait swings leg and paw together from the top of the leg
+      const hip = l instanceof THREE.Mesh ? anchorOf(l, "max") : undefined;
+      for (const node of [l, p]) {
+        if (node && hip) node.userData.rest = { p: node.position.clone(), s: node.scale.clone(), pivot: hip };
+      }
     }
 
     // tail: 5 segments Tail.0..4 (4 is the pale tip). Styles pivot around the
@@ -529,6 +567,7 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
       else if (parts.tail === "curl")
         setScale(s, [1, 0.92, 1.35], "min", tailBase); // lifts the sweep higher
       else setScale(s, [1.25, 1.08, 1], "min", tailBase); // bushy: plumper
+      if (tailBase) s.userData.rest = { p: s.position.clone(), s: s.scale.clone(), pivot: tailBase };
     });
 
     // blush patches: reshape in the cheek plane, hidden when the fox wears none
@@ -716,6 +755,19 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
     g.scale.set(pop * (1 - 0.008 * Math.sin(t * 2.1)), pop * (1 + 0.015 * Math.sin(t * 2.1)), pop);
     // (head geometry is baked, so no per-node head wobble — rotating the Head
     // node would swing it around the model origin)
+
+    // world gait: diagonal leg pairs trot, tail wags from its root
+    const m = motion?.current;
+    if (!m) return;
+    const node = (name: string) => nodes.get(name) ?? nodes.get(name.replace(/[^\w-]/g, ""));
+    g.position.y = m.bob;
+    for (const leg of LEGS) {
+      const dir = leg === "FL" || leg === "BR" ? 1 : -1;
+      const ang = dir * Math.sin(m.phase) * 0.62 * m.stride;
+      swing(node(`Leg.${leg}`), ang, 0);
+      swing(node(`Paw.${leg}`), ang, 0);
+    }
+    for (let i = 0; i < 5; i++) swing(node(`Tail.${i}`), 0, m.wag * (0.55 + i * 0.12));
   });
 
   return (
