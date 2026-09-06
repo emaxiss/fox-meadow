@@ -127,6 +127,15 @@ export const sfx = {
     tone(150, t, 0.14, 0.12, "sine", 55);
     noise(t, 0.12, 0.12, 700);
   },
+  /** A small dog's yap: two quick bursts. */
+  bark() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (const at of [t, t + 0.14]) {
+      noise(at, 0.08, 0.1, 1400, "bandpass");
+      tone(520, at, 0.09, 0.08, "square", 300);
+    }
+  },
   /** Bonk into a rock: a falling wah. */
   hit() {
     if (!ctx) return;

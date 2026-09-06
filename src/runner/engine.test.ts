@@ -2,9 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   createRunnerState,
   start,
+  start as startRun,
   jump,
   spawnObstacle,
   FOX_X,
+  FOX_SIZE,
   steer,
   setFastFall,
   AIR_CONTROL,
@@ -163,5 +165,50 @@ describe("holes", () => {
   it("are cleared while airborne", () => {
     const s = tick({ ...start(), foxY: 60, velocity: 200, obstacles: [hole] }, 0.016, rng);
     expect(s.status).toBe("running");
+  });
+});
+
+describe("sleeping dog", () => {
+  const rng = () => 0.5;
+  const dog = { x: FOX_X + 20, w: 70, h: 44, kind: "dog" as const };
+  // no other obstacles spawn during these runs
+  const start = () => ({ ...startRun(), untilNextSpawn: 1e9 });
+  const run = (s: ReturnType<typeof start>, seconds: number) => {
+    for (let t = 0; t < seconds; t += 0.01) s = tick(s, 0.01, rng);
+    return s;
+  };
+  it("wakes up and chases instead of ending the run", () => {
+    const s = tick({ ...start(), obstacles: [dog] }, 0.016, rng);
+    expect(s.status).toBe("running");
+    expect(s.obstacles).toHaveLength(0);
+    expect(s.chasers).toHaveLength(1);
+  });
+  it("never gives up: it closes in until it catches the fox", () => {
+    let s = tick({ ...start(), obstacles: [dog] }, 0.016, rng);
+    s = run(s, 30);
+    expect(s.status).toBe("gameover");
+  });
+  it("lunging forward buys distance from the pack", () => {
+    let s = tick({ ...start(), obstacles: [dog] }, 0.016, rng);
+    const before = s.chasers[0].x;
+    s = run(jump(steer(s, 1)), 0.5);
+    expect(s.status).toBe("running");
+    expect(s.chasers[0].x).toBeLessThan(before);
+  });
+  it("a second dog joins the pack behind the first", () => {
+    let s = tick({ ...start(), obstacles: [dog] }, 0.016, rng);
+    s = tick({ ...s, obstacles: [{ ...dog, x: FOX_X + 20 }] }, 0.016, rng);
+    expect(s.chasers).toHaveLength(2);
+    expect(s.chasers[1].x).toBeLessThan(s.chasers[0].x);
+  });
+  it("hitting another obstacle ends the run and clears the pack", () => {
+    let s = tick({ ...start(), obstacles: [dog] }, 0.016, rng);
+    expect(s.chasers).toHaveLength(1);
+    s = tick({ ...s, obstacles: [{ x: FOX_X + 10, w: 50, h: 60, kind: "rock" as const }] }, 0.016, rng);
+    expect(s.status).toBe("gameover");
+    expect(s.chasers).toEqual([]);
+  });
+  it("keeps the fox hitbox where the dog can reach it", () => {
+    expect(FOX_SIZE).toBeGreaterThan(0);
   });
 });

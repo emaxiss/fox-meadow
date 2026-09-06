@@ -52,6 +52,17 @@ export function spawnObstacle(rng: Rng): Obstacle {
 
 export type RunnerStatus = "ready" | "running" | "gameover";
 
+/** A woken dog running behind the fox. `x` is its left edge in world pixels. */
+export interface Chaser {
+  x: number;
+  w: number;
+  h: number;
+  /** seconds since it woke (drives the startled hop and barks) */
+  age: number;
+}
+/** How fast a dog closes on the fox, in world px/s. It never gives up. */
+const CHASE_CLOSING = 22;
+
 export interface RunnerState {
   status: RunnerStatus;
   /** Height of the fox above the ground (0 = standing on it). */
@@ -68,6 +79,8 @@ export interface RunnerState {
   airControl: number;
   /** Held drop: pulls the fox down faster while airborne. */
   fastFall: boolean;
+  /** Every dog on the fox's heels; they all keep chasing until one catches it. */
+  chasers: Chaser[];
 }
 
 export type Rng = () => number;
@@ -84,6 +97,7 @@ export function createRunnerState(): RunnerState {
     sinceLanding: 1,
     airControl: 0,
     fastFall: false,
+    chasers: [],
   };
 }
 
@@ -118,10 +132,11 @@ function foxHitbox(state: RunnerState) {
   };
 }
 
-function collides(state: RunnerState): boolean {
+/** The first obstacle the fox is touching, if any. */
+function touching(state: RunnerState): Obstacle | undefined {
   const fox = foxHitbox(state);
   const centre = fox.x + fox.w / 2;
-  return state.obstacles.some((o) => {
+  return state.obstacles.find((o) => {
     if (o.kind === "hole") {
       // fall in when the paws land inside the gap (a little edge is forgiven)
       return state.foxY <= 0 && centre > o.x + 10 && centre < o.x + o.w - 10;
@@ -133,6 +148,26 @@ function collides(state: RunnerState): boolean {
       fox.y < o.h
     );
   });
+}
+
+/** Dogs don't hurt: a touched dog wakes up and gives chase instead. */
+/** Where a newly woken dog appears, stacked behind any dogs already chasing. */
+function wake(dog: Obstacle, pack: Chaser[]): Chaser {
+  const base = FOX_X + FOX_HITBOX_INSET - dog.w * 0.8 - 95;
+  const behind = pack.length ? Math.min(...pack.map((c) => c.x)) - dog.w - 18 : base;
+  return { x: Math.min(base, behind), w: dog.w, h: dog.h, age: 0 };
+}
+
+function chase(chasers: Chaser[], dt: number, extraTravel: number): Chaser[] {
+  // closes at a steady trot; lunging forward pushes it back, holding back lets it gain
+  return chasers
+    .map((c) => ({ ...c, x: c.x + CHASE_CLOSING * dt - extraTravel, age: c.age + dt }))
+    .filter((c) => c.x + c.w > -80);
+}
+
+function caught(state: RunnerState): boolean {
+  const fox = foxHitbox(state);
+  return state.chasers.some((dog) => dog.x + dog.w * 0.8 >= fox.x + 8 && state.foxY < 30);
 }
 
 export function tick(state: RunnerState, dt: number, rng: Rng): RunnerState {
@@ -155,6 +190,7 @@ export function tick(state: RunnerState, dt: number, rng: Rng): RunnerState {
   const obstacles = state.obstacles
     .map((o) => ({ ...o, x: o.x - travelled }))
     .filter((o) => o.x + o.w > -40);
+  const chasers = chase(state.chasers, dt, travelled - state.speed * dt);
 
   let untilNextSpawn = state.untilNextSpawn - travelled;
   if (untilNextSpawn <= 0) {
@@ -173,8 +209,21 @@ export function tick(state: RunnerState, dt: number, rng: Rng): RunnerState {
     sinceLanding,
     airControl: state.airControl,
     fastFall: state.fastFall,
+    chasers,
   };
 
-  if (collides(next)) return { ...next, status: "gameover" };
+  const hit = touching(next);
+  if (hit?.kind === "dog") {
+    // bump into a sleeping dog: it wakes and joins the pack on the fox's heels
+    const woken: RunnerState = {
+      ...next,
+      chasers: [...next.chasers, wake(hit, next.chasers)],
+      obstacles: next.obstacles.filter((o) => o !== hit),
+    };
+    return caught(woken) ? { ...woken, status: "gameover" } : woken;
+  }
+  if (caught(next)) return { ...next, status: "gameover" };
+  // hitting anything else ends the run, and the pack loses interest
+  if (hit) return { ...next, status: "gameover", chasers: [] };
   return next;
 }

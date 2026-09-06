@@ -12,6 +12,7 @@ import {
   GROUND_H,
   FOX_X,
   FOX_SIZE,
+  type Chaser,
   type Obstacle,
   type RunnerState,
   type RunnerStatus,
@@ -501,6 +502,94 @@ function drawWeather(ctx: CanvasRenderingContext2D, time: number, scene: RunScen
   }
 }
 
+/** The woken dog: a startled hop first, then a full gallop with tongue out. */
+function drawChaser(ctx: CanvasRenderingContext2D, dog: Chaser, time: number) {
+  const gy = WORLD_H - GROUND_H + 6;
+  const h = dog.h;
+  const startled = dog.age < 0.45;
+  const hop = startled ? Math.sin((dog.age / 0.45) * Math.PI) * 26 : 0;
+  const gait = time * 14;
+  const bob = startled ? 0 : Math.abs(Math.sin(gait)) * 4;
+  const cx = dog.x + dog.w / 2;
+  const base = gy - hop - bob;
+  ctx.save();
+  // legs: two pairs scissoring
+  ctx.strokeStyle = "#A87A4E";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  const legs = startled ? [0.4, 0.4, -0.4, -0.4] : [Math.sin(gait), Math.sin(gait + Math.PI), Math.sin(gait + Math.PI), Math.sin(gait)];
+  const hips = [dog.x + dog.w * 0.22, dog.x + dog.w * 0.32, dog.x + dog.w * 0.66, dog.x + dog.w * 0.76];
+  legs.forEach((a, i) => {
+    const hx = hips[i];
+    const hy = base - h * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(hx + Math.sin(a * 0.9) * h * 0.4, hy + Math.cos(a * 0.9) * h * 0.42);
+    ctx.stroke();
+  });
+  // body and curled tail
+  ctx.fillStyle = "#B98A5C";
+  ctx.beginPath();
+  ctx.ellipse(cx, base - h * 0.55, dog.w * 0.42, h * 0.32, -0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#B98A5C";
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(dog.x + dog.w * 0.1, base - h * 0.6);
+  ctx.quadraticCurveTo(dog.x - 6, base - h * 1.05 + Math.sin(gait * 0.5) * 4, dog.x + dog.w * 0.16, base - h * 1.0);
+  ctx.stroke();
+  // head up front, ear flying back, tongue out
+  const hx = dog.x + dog.w * 0.82;
+  const hy = base - h * 0.8;
+  ctx.fillStyle = "#C79A6B";
+  ctx.beginPath();
+  ctx.arc(hx, hy, h * 0.32, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#8F6238";
+  ctx.beginPath();
+  ctx.ellipse(hx - h * 0.28, hy - h * 0.1, h * 0.24, h * 0.12, startled ? -0.9 : -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#E9CBA5";
+  ctx.beginPath();
+  ctx.ellipse(hx + h * 0.2, hy + h * 0.08, h * 0.17, h * 0.13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#3A2718";
+  ctx.beginPath();
+  ctx.arc(hx + h * 0.34, hy + h * 0.02, h * 0.06, 0, Math.PI * 2);
+  ctx.fill();
+  // wide-awake eye
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.arc(hx + h * 0.08, hy - h * 0.08, h * 0.09, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#3A2718";
+  ctx.beginPath();
+  ctx.arc(hx + h * 0.1, hy - h * 0.08, h * 0.05, 0, Math.PI * 2);
+  ctx.fill();
+  if (!startled) {
+    ctx.fillStyle = "#F07C8A";
+    ctx.beginPath();
+    ctx.ellipse(hx + h * 0.28, hy + h * 0.24 + Math.sin(gait) * 1.5, h * 0.06, h * 0.11, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // startled "!" then puffs of dust behind a sprinting dog
+  if (startled) {
+    ctx.fillStyle = "#D9503B";
+    ctx.font = "800 22px Figtree, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("!", hx, hy - h * 0.6);
+  } else {
+    ctx.fillStyle = "rgba(255,250,240,0.45)";
+    for (let i = 0; i < 3; i++) {
+      const p = ((time * 3 + i * 0.33) % 1);
+      ctx.beginPath();
+      ctx.ellipse(dog.x - p * 26, gy - 4 - p * 6, 4 + p * 6, 3 + p * 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function drawScene(
   ctx: CanvasRenderingContext2D,
   state: RunnerState,
@@ -541,6 +630,7 @@ function drawScene(
 
   // obstacles
   for (const o of state.obstacles) drawObstacle(ctx, o);
+  for (const dog of state.chasers) drawChaser(ctx, dog, time);
 
   // dust puffs kicked up by the run (drawn behind the fox)
   for (const p of dust) {
@@ -640,6 +730,10 @@ export function RunnerGame({
         }
       }
       updateDust(dust, dt);
+      if (next.chasers.length > prev.chasers.length) sfx.bark();
+      else if (next.chasers.some((c, i) => Math.floor(c.age / 1.4) !== Math.floor((prev.chasers[i]?.age ?? c.age) / 1.4))) {
+        sfx.bark();
+      }
       if (prev.status !== next.status && next.status === "gameover") {
         sfx.hit();
         music.stop();

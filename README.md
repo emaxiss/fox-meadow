@@ -37,6 +37,16 @@ Hit **Play!** to take your fox for a run. Tap, click, or press Space/Up to jump
 over the rocks. The run speeds up over time; distance is your score and your
 best is saved between visits.
 
+Pick where to run before starting: sunny mountains, snowy peaks, desert or a
+rainy valley (`src/runner/scenes.ts`), each with its own sky, terrain, treeline
+and weather. The choice is remembered.
+
+Obstacles are rocks, stumps, bushes, fallen logs and dug holes (a hole only
+catches a fox that is on the ground). Bumping a sleeping dog does not end the
+run: it wakes with a startled hop and chases, barking, until it catches the fox
+or the fox hits something else. Every dog you wake joins the pack; lunging
+forward in the air buys distance.
+
 The runner fox is drawn on canvas from the same parts config as the builder
 (`src/runner/foxSprite.ts`) and animated by `src/runner/pose.ts`: a rotary
 gallop with four articulated legs, head bob, tail wag and ear lag on the
