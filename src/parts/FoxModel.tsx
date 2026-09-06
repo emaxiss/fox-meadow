@@ -35,10 +35,12 @@ function apply(node: THREE.Object3D | undefined, fn: (n: THREE.Object3D) => void
 interface Expression {
   top: number;
   bottom: number;
-  /** lean a lid's pole toward the viewer (negative) or away: seen from the
-   *  front, a forward-leaning lower lid bows upward like a smiling squint */
+  /** lean a lid's pole toward the viewer (positive) or away (negative): seen
+   *  from the front, an upper lid leaning away bows its edge upward "^" */
   topLean: number;
   bottomLean: number;
+  /** closed eye (top >= 1): lean of the lash seam; negative bows it upward "^" */
+  seam: number;
   tilt: number;
   scale: [number, number, number];
   pupil: number;
@@ -49,20 +51,21 @@ interface Expression {
   browLift: number;
 }
 const OPEN: Expression = {
-  top: 0.2, bottom: 0.05, topLean: 0, bottomLean: 0, tilt: 0, scale: [1, 1, 1],
+  top: 0.2, bottom: 0.05, topLean: 0, bottomLean: 0, seam: 0, tilt: 0, scale: [1, 1, 1],
   pupil: 1, shine: true, shineScale: 1, browInner: 0, browLift: 0,
 };
 const EXPRESSIONS: Record<string, Expression | { L: Expression; R: Expression }> = {
   round: OPEN,
   // a real smile squints from below: the lower lid pushes up past the centre
-  happy: { ...OPEN, top: 0.2, bottom: 0.46, bottomLean: -0.95, browInner: 0.12, browLift: 0.004 },
+  // closed eyes whose seam bows upward: the classic beaming smile
+  happy: { ...OPEN, top: 1, bottom: 0, seam: -0.8, shine: false, browInner: 0.14, browLift: 0.008 },
   sparkle: { ...OPEN, top: 0.16, bottom: 0.04, shineScale: 1.8, browLift: 0.006 },
   sleepy: { ...OPEN, top: 0.58, bottom: 0.14, shine: false, browLift: -0.008 },
   angry: { ...OPEN, top: 0.42, bottom: 0.2, tilt: -0.55, browInner: -0.6, browLift: -0.012, shine: false },
   sad: { ...OPEN, top: 0.4, bottom: 0.16, tilt: 0.5, browInner: 0.55, browLift: 0.006 },
   surprised: { ...OPEN, top: 0.05, bottom: 0, pupil: 0.62, browInner: 0.1, browLift: 0.022 },
   wink: {
-    L: { ...OPEN, top: 0.5, topLean: 0.55, bottom: 0.64, bottomLean: -0.7, shine: false, browInner: 0.12, browLift: 0.005 },
+    L: { ...OPEN, top: 1, bottom: 0, seam: -0.8, shine: false, browInner: 0.12, browLift: 0.005 },
     R: { ...OPEN, top: 0.18, bottom: 0.08, browLift: 0.004 },
   },
 };
@@ -372,11 +375,19 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
           delete node.userData["anchor-min"];
           delete node.userData["anchor-max"];
         };
-        const closed = ex.top >= 0.5; // a fully shut eye shows only the upper seam
-        reshape(top, capGeometry(c, r, 0, topLen, tilt, ex.topLean, 1.06), ex.top > 0.01);
-        reshape(lashTop, capGeometry(c, r, Math.max(0, topLen - 0.08), 0.11, tilt, ex.topLean, 1.075), ex.top > 0.01);
-        reshape(bot, capGeometry(c, r, Math.PI - botLen, botLen, tilt, ex.bottomLean, 1.06), ex.bottom > 0.01);
-        reshape(lashBot, capGeometry(c, r, Math.PI - botLen - 0.03, 0.09, tilt, ex.bottomLean, 1.075), ex.bottom > 0.02 && !closed);
+        const closed = ex.top >= 0.99;
+        if (closed) {
+          // one cap covers the whole eye; the seam is a tilted ring so it bows
+          reshape(top, capGeometry(c, r, 0, Math.PI, tilt, 0, 1.06), true);
+          reshape(lashTop, capGeometry(c, r, Math.PI / 2 - 0.06, 0.12, tilt, ex.seam, 1.075), true);
+          reshape(bot, new THREE.BufferGeometry(), false);
+          reshape(lashBot, new THREE.BufferGeometry(), false);
+        } else {
+          reshape(top, capGeometry(c, r, 0, topLen, tilt, ex.topLean, 1.06), ex.top > 0.01);
+          reshape(lashTop, capGeometry(c, r, Math.max(0, topLen - 0.08), 0.11, tilt, ex.topLean, 1.075), ex.top > 0.01);
+          reshape(bot, capGeometry(c, r, Math.PI - botLen, botLen, tilt, ex.bottomLean, 1.06), ex.bottom > 0.01);
+          reshape(lashBot, capGeometry(c, r, Math.PI - botLen - 0.03, 0.09, tilt, ex.bottomLean, 1.075), ex.bottom > 0.02);
+        }
       }
       const stack = [
         `EyeWhite.${side}`, `Iris.${side}`,
@@ -403,7 +414,11 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
         lift,
       );
       apply(n(`Eyelid.${side}`), (e) => (e.visible = false)); // replaced by the lash bands
-      apply(n(`EyeShine.${side}`), (e) => (e.visible = ex.shine));
+      const open = ex.top < 0.99;
+      apply(n(`EyeWhite.${side}`), (e) => (e.visible = open));
+      apply(n(`Iris.${side}`), (e) => (e.visible = open));
+      apply(n(`Pupil.${side}`), (e) => (e.visible = open));
+      apply(n(`EyeShine.${side}`), (e) => (e.visible = open && ex.shine));
 
       // brows: rotate about their own centre (after the head-shape scale) and lift
       const brow = n(`Brow.${side}`);
