@@ -12,12 +12,13 @@ import {
   GROUND_H,
   FOX_X,
   FOX_SIZE,
+  type Obstacle,
   type RunnerState,
   type RunnerStatus,
 } from "./engine";
 import { foxPose } from "./pose";
 import { drawFox } from "./foxSprite";
-import { ensureAudio, isMuted, music, setMuted, sfx } from "./sound";
+import { ensureAudio, isMusicOn, music, setMusicOn, sfx } from "./sound";
 import { findScene } from "../foxes/foxes";
 import type { FoxParts } from "../parts/parts";
 
@@ -79,6 +80,123 @@ function saveBest(value: number) {
   }
 }
 
+const TREELINE = [0, 130, 210, 360, 470, 600, 690, 820, 930];
+
+function drawTreeline(ctx: CanvasRenderingContext2D, distance: number, ground: string) {
+  const span = 1040;
+  const baseY = WORLD_H - GROUND_H + 2;
+  const scroll = (distance * 0.35) % span;
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  TREELINE.forEach((tx, i) => {
+    const x = ((tx - scroll) % span + span) % span - 60;
+    const h = 74 + ((i * 37) % 40);
+    const r = 24 + ((i * 13) % 12);
+    ctx.fillStyle = "#8B6A4B";
+    ctx.fillRect(x - 5, baseY - h * 0.55, 10, h * 0.55);
+    ctx.fillStyle = ground;
+    ctx.beginPath();
+    ctx.arc(x, baseY - h * 0.55, r, 0, Math.PI * 2);
+    ctx.arc(x - r * 0.6, baseY - h * 0.45, r * 0.75, 0, Math.PI * 2);
+    ctx.arc(x + r * 0.6, baseY - h * 0.48, r * 0.7, 0, Math.PI * 2);
+    ctx.arc(x, baseY - h * 0.55 - r * 0.7, r * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
+function drawObstacle(ctx: CanvasRenderingContext2D, o: Obstacle) {
+  const y = WORLD_H - GROUND_H - o.h;
+  const bottom = WORLD_H - GROUND_H + 8;
+  switch (o.kind) {
+    case "stump": {
+      // trunk with a pale ringed top and a sprouting leaf
+      ctx.fillStyle = "#8B5E3C";
+      ctx.beginPath();
+      ctx.roundRect(o.x, y + 6, o.w, o.h + 4, [4, 4, 6, 6]);
+      ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.12)";
+      ctx.fillRect(o.x + o.w * 0.15, y + 14, o.w * 0.12, o.h - 12);
+      ctx.fillRect(o.x + o.w * 0.65, y + 18, o.w * 0.1, o.h - 18);
+      ctx.fillStyle = "#D9B98F";
+      ctx.beginPath();
+      ctx.ellipse(o.x + o.w / 2, y + 6, o.w / 2, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(139,94,60,0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(o.x + o.w / 2, y + 6, o.w * 0.3, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(o.x + o.w / 2, y + 6, o.w * 0.14, 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#6FBF5A";
+      ctx.beginPath();
+      ctx.ellipse(o.x + o.w * 0.78, y - 2, 7, 4, -0.7, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case "bush": {
+      // a cluster of leafy blobs with berries
+      const cx = o.x + o.w / 2;
+      ctx.fillStyle = "#5FA84E";
+      ctx.beginPath();
+      ctx.ellipse(cx, bottom - o.h * 0.45, o.w * 0.5, o.h * 0.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - o.w * 0.28, bottom - o.h * 0.35, o.w * 0.28, o.h * 0.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + o.w * 0.28, bottom - o.h * 0.38, o.w * 0.28, o.h * 0.42, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, bottom - o.h * 0.75, o.w * 0.3, o.h * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#7CC46B";
+      ctx.beginPath();
+      ctx.ellipse(cx - o.w * 0.1, bottom - o.h * 0.7, o.w * 0.2, o.h * 0.18, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#E4485A";
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.arc(cx - o.w * 0.3 + i * o.w * 0.2, bottom - o.h * (0.35 + (i % 2) * 0.3), 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case "log": {
+      // a fallen log lying across the path, end rings facing the fox
+      const r = o.h / 2;
+      const cy = bottom - r - 2;
+      ctx.fillStyle = "#9A6B45";
+      ctx.beginPath();
+      ctx.roundRect(o.x, cy - r, o.w, o.h, r);
+      ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.1)";
+      ctx.beginPath();
+      ctx.roundRect(o.x + r, cy + r * 0.25, o.w - r * 2, r * 0.6, r * 0.3);
+      ctx.fill();
+      ctx.fillStyle = "#D9B98F";
+      ctx.beginPath();
+      ctx.ellipse(o.x + r, cy, r * 0.62, r * 0.92, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(139,94,60,0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(o.x + r, cy, r * 0.38, r * 0.58, 0, 0, Math.PI * 2);
+      ctx.ellipse(o.x + r, cy, r * 0.16, r * 0.26, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#6FBF5A";
+      ctx.beginPath();
+      ctx.ellipse(o.x + o.w * 0.7, cy - r - 2, 6, 3.5, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    default: {
+      ctx.fillStyle = "#7A6455";
+      ctx.beginPath();
+      ctx.roundRect(o.x, y, o.w, o.h + 10, [o.w * 0.45, o.w * 0.45, 4, 4]);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      ctx.beginPath();
+      ctx.ellipse(o.x + o.w * 0.32, y + o.h * 0.3, o.w * 0.16, o.h * 0.18, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 function drawScene(
   ctx: CanvasRenderingContext2D,
   state: RunnerState,
@@ -123,18 +241,11 @@ function drawScene(
   ctx.fillStyle = "rgba(0,0,0,0.12)";
   ctx.fillRect(0, WORLD_H - GROUND_H, WORLD_W, 5);
 
-  // obstacles: rounded rocks
-  for (const o of state.obstacles) {
-    const y = WORLD_H - GROUND_H - o.h;
-    ctx.fillStyle = "#7A6455";
-    ctx.beginPath();
-    ctx.roundRect(o.x, y, o.w, o.h + 10, [o.w * 0.45, o.w * 0.45, 4, 4]);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.18)";
-    ctx.beginPath();
-    ctx.ellipse(o.x + o.w * 0.32, y + o.h * 0.3, o.w * 0.16, o.h * 0.18, -0.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // parallax treeline behind the ground (scrolls at a third of the speed)
+  drawTreeline(ctx, state.distance, scene.ground);
+
+  // obstacles
+  for (const o of state.obstacles) drawObstacle(ctx, o);
 
   // dust puffs kicked up by the run (drawn behind the fox)
   for (const p of dust) {
@@ -237,11 +348,14 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     statusRef.current = status;
   }, [status]);
 
-  const [mute, setMute] = useState(isMuted);
-  function toggleMute() {
+  const [musicOn, setMusic] = useState(isMusicOn);
+  function toggleMusic() {
     ensureAudio();
-    setMuted(!mute);
-    setMute(!mute);
+    const next = !musicOn;
+    setMusicOn(next);
+    setMusic(next);
+    if (next && statusRef.current === "running") music.start();
+    else music.stop();
   }
 
   function press() {
@@ -311,12 +425,13 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
         </span>
         <button
           type="button"
-          className="back-btn mute-btn"
-          onClick={toggleMute}
-          aria-pressed={mute}
-          aria-label={mute ? "Unmute sound" : "Mute sound"}
+          className={`back-btn mute-btn${musicOn ? "" : " off"}`}
+          onClick={toggleMusic}
+          aria-pressed={musicOn}
+          aria-label={musicOn ? "Turn music off" : "Turn music on"}
+          title={musicOn ? "Music on" : "Music off"}
         >
-          {mute ? "🔇" : "🔊"}
+          🎵
         </button>
       </header>
 

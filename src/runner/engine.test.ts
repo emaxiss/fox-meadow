@@ -3,6 +3,7 @@ import {
   createRunnerState,
   start,
   jump,
+  spawnObstacle,
   steer,
   setFastFall,
   AIR_CONTROL,
@@ -128,5 +129,25 @@ describe("air control", () => {
     const s = start();
     expect(steer(s, 0)).toBe(s);
     expect(steer(s, 5).airControl).toBe(1);
+  });
+});
+
+describe("spawnObstacle", () => {
+  it("produces every kind with sizes inside the playable range", () => {
+    const kinds = new Set<string>();
+    let seed = 1;
+    const rng = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let i = 0; i < 200; i++) {
+      const o = spawnObstacle(rng);
+      kinds.add(o.kind);
+      expect(o.h).toBeGreaterThanOrEqual(30);
+      expect(o.h).toBeLessThanOrEqual(86);
+      expect(o.w).toBeGreaterThanOrEqual(34);
+      expect(o.w).toBeLessThanOrEqual(136);
+    }
+    expect([...kinds].sort()).toEqual(["bush", "log", "rock", "stump"]);
   });
 });

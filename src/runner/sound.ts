@@ -1,17 +1,19 @@
 // Synthesized music and effects for the runner: no audio files, everything is
 // generated with WebAudio. A tiny lookahead scheduler loops a chiptune tune;
-// effects are short envelopes on oscillators and filtered noise.
+// effects are short envelopes on oscillators and filtered noise. Effects are
+// always on; music is opt-in and remembered.
 
-export const MUTE_KEY = "create-your-own-fox:muted";
+export const MUSIC_KEY = "create-your-own-fox:music";
 
 let ctx: AudioContext | null = null;
-let master: GainNode | null = null;
+let sfxBus: GainNode | null = null;
+let musicBus: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
-let muted = loadMuted();
+let musicOn = loadMusicOn();
 
-function loadMuted(): boolean {
+function loadMusicOn(): boolean {
   try {
-    return localStorage.getItem(MUTE_KEY) === "1";
+    return localStorage.getItem(MUSIC_KEY) === "1";
   } catch {
     return false;
   }
@@ -23,9 +25,12 @@ export function ensureAudio(): AudioContext | null {
   try {
     if (!ctx) {
       ctx = new AudioContext();
-      master = ctx.createGain();
-      master.gain.value = muted ? 0 : 1;
-      master.connect(ctx.destination);
+      sfxBus = ctx.createGain();
+      sfxBus.gain.value = 1;
+      sfxBus.connect(ctx.destination);
+      musicBus = ctx.createGain();
+      musicBus.gain.value = 0.7;
+      musicBus.connect(ctx.destination);
       const len = ctx.sampleRate;
       noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
@@ -38,20 +43,17 @@ export function ensureAudio(): AudioContext | null {
   }
 }
 
-export function isMuted(): boolean {
-  return muted;
+export function isMusicOn(): boolean {
+  return musicOn;
 }
 
-export function setMuted(value: boolean) {
-  muted = value;
+/** Remember the music preference; the caller starts/stops the loop. */
+export function setMusicOn(value: boolean) {
+  musicOn = value;
   try {
-    localStorage.setItem(MUTE_KEY, value ? "1" : "0");
+    localStorage.setItem(MUSIC_KEY, value ? "1" : "0");
   } catch {
     // storage unavailable: ignore
-  }
-  if (ctx && master) {
-    master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setTargetAtTime(value ? 0 : 1, ctx.currentTime, 0.02);
   }
 }
 
@@ -62,8 +64,9 @@ function tone(
   gain: number,
   type: OscillatorType,
   glideTo?: number,
+  bus: GainNode | null = sfxBus,
 ) {
-  if (!ctx || !master) return;
+  if (!ctx || !bus) return;
   const o = ctx.createOscillator();
   const g = ctx.createGain();
   o.type = type;
@@ -72,13 +75,20 @@ function tone(
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(gain, at + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(bus);
   o.start(at);
   o.stop(at + dur + 0.03);
 }
 
-function noise(at: number, dur: number, gain: number, cutoff: number, type: BiquadFilterType = "lowpass") {
-  if (!ctx || !master || !noiseBuffer) return;
+function noise(
+  at: number,
+  dur: number,
+  gain: number,
+  cutoff: number,
+  type: BiquadFilterType = "lowpass",
+  bus: GainNode | null = sfxBus,
+) {
+  if (!ctx || !bus || !noiseBuffer) return;
   const src = ctx.createBufferSource();
   src.buffer = noiseBuffer;
   const f = ctx.createBiquadFilter();
@@ -87,7 +97,7 @@ function noise(at: number, dur: number, gain: number, cutoff: number, type: Biqu
   const g = ctx.createGain();
   g.gain.setValueAtTime(gain, at);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(bus);
   src.start(at, Math.random() * 0.5);
   src.stop(at + dur + 0.02);
 }
@@ -96,11 +106,12 @@ function noise(at: number, dur: number, gain: number, cutoff: number, type: Biqu
 
 export const sfx = {
   /** Soft paw pat on each footfall. */
+  /** Very quiet, low paw pat on each footfall. */
   step() {
     if (!ctx) return;
     const t = ctx.currentTime;
-    noise(t, 0.05, 0.06, 900);
-    tone(160 + Math.random() * 30, t, 0.05, 0.03, "sine");
+    noise(t, 0.045, 0.028, 500);
+    tone(95 + Math.random() * 20, t, 0.06, 0.02, "sine", 60);
   },
   /** Springy rising boing. */
   jump() {
@@ -155,17 +166,18 @@ let stepIndex = 0;
 function scheduleStep(at: number, i: number) {
   const lead = LEAD[i % LEAD.length];
   const bass = BASS[i % BASS.length];
-  if (lead) tone(lead, at, STEP * 0.9, 0.05, "square");
-  if (bass) tone(bass, at, STEP * 1.8, 0.07, "triangle");
+  if (lead) tone(lead, at, STEP * 0.9, 0.05, "square", undefined, musicBus);
+  if (bass) tone(bass, at, STEP * 1.8, 0.07, "triangle", undefined, musicBus);
   // hat every eighth, kick on the beat, snare on 2 and 4
-  noise(at, 0.03, 0.02, 6000, "highpass");
-  if (i % 4 === 0) tone(150, at, 0.1, 0.1, "sine", 50);
-  if (i % 8 === 4) noise(at, 0.09, 0.07, 1800, "bandpass");
+  noise(at, 0.03, 0.02, 6000, "highpass", musicBus);
+  if (i % 4 === 0) tone(150, at, 0.1, 0.1, "sine", 50, musicBus);
+  if (i % 8 === 4) noise(at, 0.09, 0.07, 1800, "bandpass", musicBus);
 }
 
 export const music = {
+  /** Start the loop if music is enabled (no-op otherwise or if already playing). */
   start() {
-    if (!ensureAudio() || !ctx || musicTimer !== null) return;
+    if (!musicOn || !ensureAudio() || !ctx || musicTimer !== null) return;
     nextStep = ctx.currentTime + 0.05;
     stepIndex = 0;
     const tickScheduler = () => {

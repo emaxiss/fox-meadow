@@ -23,10 +23,28 @@ const FAST_FALL = 2.4;
 const MIN_GAP = 640;
 const GAP_VARIANCE = 420;
 
+export type ObstacleKind = "rock" | "stump" | "bush" | "log";
+
 export interface Obstacle {
   x: number;
   w: number;
   h: number;
+  kind: ObstacleKind;
+}
+
+/** Size ranges per kind: logs are long and low, stumps narrow and tall. */
+const OBSTACLE_KINDS: { kind: ObstacleKind; w: [number, number]; h: [number, number] }[] = [
+  { kind: "rock", w: [40, 74], h: [42, 86] },
+  { kind: "stump", w: [34, 48], h: [52, 84] },
+  { kind: "bush", w: [60, 92], h: [36, 54] },
+  { kind: "log", w: [96, 136], h: [30, 42] },
+];
+
+export function spawnObstacle(rng: Rng): Obstacle {
+  const spec = OBSTACLE_KINDS[Math.min(OBSTACLE_KINDS.length - 1, Math.floor(rng() * OBSTACLE_KINDS.length))];
+  const w = spec.w[0] + rng() * (spec.w[1] - spec.w[0]);
+  const h = spec.h[0] + rng() * (spec.h[1] - spec.h[0]);
+  return { x: WORLD_W + 40, w, h, kind: spec.kind };
 }
 
 export type RunnerStatus = "ready" | "running" | "gameover";
@@ -131,9 +149,7 @@ export function tick(state: RunnerState, dt: number, rng: Rng): RunnerState {
 
   let untilNextSpawn = state.untilNextSpawn - travelled;
   if (untilNextSpawn <= 0) {
-    const h = 42 + rng() * 44;
-    const w = 40 + rng() * 34;
-    obstacles.push({ x: WORLD_W + 40, w, h });
+    obstacles.push(spawnObstacle(rng));
     untilNextSpawn = MIN_GAP + rng() * GAP_VARIANCE;
   }
 
