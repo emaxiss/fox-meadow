@@ -17,6 +17,7 @@ import {
 } from "./engine";
 import { foxPose } from "./pose";
 import { drawFox } from "./foxSprite";
+import { ensureAudio, isMuted, music, setMuted, sfx } from "./sound";
 import { findScene } from "../foxes/foxes";
 import type { FoxParts } from "../parts/parts";
 
@@ -196,18 +197,22 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
         if (prev.foxY > 0) {
           // landing burst
           spawnDust(dust, feetX, groundY, 6);
+          sfx.land();
           sinceLastPuff = 0;
         } else {
           sinceLastPuff += next.distance - prev.distance;
           if (sinceLastPuff >= 75) {
             // one puff per footfall (half a stride)
             spawnDust(dust, feetX, groundY, 2);
+            sfx.step();
             sinceLastPuff = 0;
           }
         }
       }
       updateDust(dust, dt);
       if (prev.status !== next.status && next.status === "gameover") {
+        sfx.hit();
+        music.stop();
         const s = score(next);
         setFinalScore(s);
         setBest((b) => {
@@ -222,19 +227,33 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      music.stop();
+    };
   }, [parts]);
 
   useEffect(() => {
     statusRef.current = status;
   }, [status]);
 
+  const [mute, setMute] = useState(isMuted);
+  function toggleMute() {
+    ensureAudio();
+    setMuted(!mute);
+    setMute(!mute);
+  }
+
   function press() {
+    ensureAudio();
     const current = statusRef.current;
     if (current === "running") {
-      stateRef.current = jump(stateRef.current);
+      const before = stateRef.current;
+      stateRef.current = jump(before);
+      if (stateRef.current !== before) sfx.jump();
     } else {
       stateRef.current = start();
+      music.start();
       setStatus("running");
       statusRef.current = "running";
     }
@@ -290,6 +309,15 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
         <span className="runner-best" aria-label="Best score">
           Best: {best} m
         </span>
+        <button
+          type="button"
+          className="back-btn mute-btn"
+          onClick={toggleMute}
+          aria-pressed={mute}
+          aria-label={mute ? "Unmute sound" : "Mute sound"}
+        >
+          {mute ? "🔇" : "🔊"}
+        </button>
       </header>
 
       <div className="runner-frame">
