@@ -23,7 +23,7 @@ const FAST_FALL = 2.4;
 const MIN_GAP = 640;
 const GAP_VARIANCE = 420;
 
-export type ObstacleKind = "rock" | "stump" | "bush" | "log";
+export type ObstacleKind = "rock" | "stump" | "bush" | "log" | "hole" | "dog";
 
 export interface Obstacle {
   x: number;
@@ -38,6 +38,9 @@ const OBSTACLE_KINDS: { kind: ObstacleKind; w: [number, number]; h: [number, num
   { kind: "stump", w: [34, 48], h: [52, 84] },
   { kind: "bush", w: [60, 92], h: [36, 54] },
   { kind: "log", w: [96, 136], h: [30, 42] },
+  // a dug hole: no height, catches the fox only while it is on the ground
+  { kind: "hole", w: [72, 112], h: [0, 0] },
+  { kind: "dog", w: [64, 86], h: [40, 52] },
 ];
 
 export function spawnObstacle(rng: Rng): Obstacle {
@@ -117,13 +120,19 @@ function foxHitbox(state: RunnerState) {
 
 function collides(state: RunnerState): boolean {
   const fox = foxHitbox(state);
-  return state.obstacles.some(
-    (o) =>
+  const centre = fox.x + fox.w / 2;
+  return state.obstacles.some((o) => {
+    if (o.kind === "hole") {
+      // fall in when the paws land inside the gap (a little edge is forgiven)
+      return state.foxY <= 0 && centre > o.x + 10 && centre < o.x + o.w - 10;
+    }
+    return (
       fox.x < o.x + o.w &&
       fox.x + fox.w > o.x &&
       // obstacles sit on the ground; overlap when the fox is low enough
-      fox.y < o.h,
-  );
+      fox.y < o.h
+    );
+  });
 }
 
 export function tick(state: RunnerState, dt: number, rng: Rng): RunnerState {

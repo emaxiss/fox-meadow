@@ -4,6 +4,7 @@ import {
   start,
   jump,
   spawnObstacle,
+  FOX_X,
   steer,
   setFastFall,
   AIR_CONTROL,
@@ -143,11 +144,24 @@ describe("spawnObstacle", () => {
     for (let i = 0; i < 200; i++) {
       const o = spawnObstacle(rng);
       kinds.add(o.kind);
-      expect(o.h).toBeGreaterThanOrEqual(30);
+      expect(o.h).toBeGreaterThanOrEqual(o.kind === "hole" ? 0 : 30);
       expect(o.h).toBeLessThanOrEqual(86);
       expect(o.w).toBeGreaterThanOrEqual(34);
       expect(o.w).toBeLessThanOrEqual(136);
     }
-    expect([...kinds].sort()).toEqual(["bush", "log", "rock", "stump"]);
+    expect([...kinds].sort()).toEqual(["bush", "dog", "hole", "log", "rock", "stump"]);
+  });
+});
+
+describe("holes", () => {
+  const rng = () => 0.5;
+  const hole = { x: FOX_X + 10, w: 90, h: 0, kind: "hole" as const };
+  it("swallow a fox running across the gap", () => {
+    const s = tick({ ...start(), obstacles: [hole] }, 0.016, rng);
+    expect(s.status).toBe("gameover");
+  });
+  it("are cleared while airborne", () => {
+    const s = tick({ ...start(), foxY: 60, velocity: 200, obstacles: [hole] }, 0.016, rng);
+    expect(s.status).toBe("running");
   });
 });

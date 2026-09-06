@@ -184,6 +184,85 @@ function drawObstacle(ctx: CanvasRenderingContext2D, o: Obstacle) {
       ctx.fill();
       break;
     }
+    case "hole": {
+      // a freshly dug pit: dark opening with dirt heaped along both rims
+      const cx = o.x + o.w / 2;
+      const gy = WORLD_H - GROUND_H;
+      const pit = ctx.createRadialGradient(cx, gy + 6, 4, cx, gy + 6, o.w * 0.55);
+      pit.addColorStop(0, "#2E1C10");
+      pit.addColorStop(0.7, "#4A3120");
+      pit.addColorStop(1, "#6B4A31");
+      ctx.fillStyle = pit;
+      ctx.beginPath();
+      ctx.ellipse(cx, gy + 7, o.w / 2, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#8C6A48";
+      for (const side of [-1, 1]) {
+        const mx = cx + side * (o.w / 2 - 2);
+        ctx.beginPath();
+        ctx.ellipse(mx, gy - 3, 16, 9, 0, Math.PI, Math.PI * 2);
+        ctx.ellipse(mx + side * 10, gy - 1, 10, 6, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#A8865F";
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.arc(o.x + 6 + ((i * 37) % Math.max(o.w - 12, 1)), gy - 6 - (i % 2) * 4, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case "dog": {
+      // a puppy curled up asleep across the path
+      const gy = WORLD_H - GROUND_H + 6;
+      const cx = o.x + o.w / 2;
+      const h = o.h;
+      ctx.fillStyle = "#B98A5C";
+      ctx.beginPath();
+      ctx.ellipse(cx, gy - h * 0.45, o.w * 0.48, h * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // tail curled over the back
+      ctx.strokeStyle = "#B98A5C";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(o.x + o.w * 0.12, gy - h * 0.5);
+      ctx.quadraticCurveTo(o.x - 4, gy - h * 0.95, o.x + o.w * 0.2, gy - h * 0.92);
+      ctx.stroke();
+      // head at the front, ear flopped down
+      const hx = o.x + o.w * 0.72;
+      const hy = gy - h * 0.62;
+      ctx.fillStyle = "#C79A6B";
+      ctx.beginPath();
+      ctx.arc(hx, hy, h * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#8F6238";
+      ctx.beginPath();
+      ctx.ellipse(hx - h * 0.2, hy + h * 0.05, h * 0.13, h * 0.26, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      // muzzle, nose, closed eye
+      ctx.fillStyle = "#E9CBA5";
+      ctx.beginPath();
+      ctx.ellipse(hx + h * 0.16, hy + h * 0.1, h * 0.17, h * 0.13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#3A2718";
+      ctx.beginPath();
+      ctx.arc(hx + h * 0.3, hy + h * 0.06, h * 0.06, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#3A2718";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(hx + h * 0.05, hy - h * 0.06, h * 0.08, Math.PI * 0.1, Math.PI * 0.9);
+      ctx.stroke();
+      // snoring
+      ctx.fillStyle = "rgba(58,39,24,0.55)";
+      ctx.font = "700 11px Figtree, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("z", hx + h * 0.3, hy - h * 0.5);
+      ctx.font = "700 8px Figtree, system-ui, sans-serif";
+      ctx.fillText("z", hx + h * 0.42, hy - h * 0.72);
+      break;
+    }
     default: {
       ctx.fillStyle = "#7A6455";
       ctx.beginPath();
