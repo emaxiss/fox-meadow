@@ -9,10 +9,10 @@ export const FOX_X = 96;
 export const FOX_SIZE = 92;
 const FOX_HITBOX_INSET = 14;
 
-// low gravity with a soft launch: same peak height as before (~165 px) but
-// nearly 1 s of hang, so the jump covers a lot more ground
-const GRAVITY = 1400;
-export const JUMP_VELOCITY = 680;
+// low gravity with a firm launch: a high arc (~195 px peak) with a full
+// second of hang, so the jump is both tall and long
+const GRAVITY = 1560;
+export const JUMP_VELOCITY = 780;
 const START_SPEED = 260;
 const MAX_SPEED = 560;
 const SPEED_ACCEL = 9;

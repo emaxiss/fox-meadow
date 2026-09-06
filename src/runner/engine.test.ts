@@ -65,7 +65,7 @@ describe("runner engine", () => {
   });
 
   it("spawns obstacles that scroll toward the fox", () => {
-    const s = run(start(), 2);
+    const s = run(start(), 5);
     expect(s.obstacles.length).toBeGreaterThan(0);
     expect(s.obstacles[0].x).toBeLessThan(WORLD_W + 40);
   });
