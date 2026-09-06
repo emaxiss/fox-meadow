@@ -238,7 +238,7 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Space" || e.code === "ArrowUp") {
+      if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
         e.preventDefault();
         press();
       }
@@ -278,7 +278,7 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
             <button type="button" className="save-btn" onClick={press}>
               {status === "ready" ? "Start running!" : "Try again"}
             </button>
-            <p className="runner-hint">Tap or press Space to jump over the rocks</p>
+            <p className="runner-hint">Tap, or press Space / W / ↑ to jump over the rocks</p>
           </div>
         )}
       </div>
