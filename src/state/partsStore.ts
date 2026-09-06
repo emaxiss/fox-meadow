@@ -25,12 +25,12 @@ interface PartsState {
   parts: FoxParts;
   /** Saved foxes, newest first. */
   saved: SavedFox[];
-  /** Id of the saved fox the draft came from; null for a fresh fox. */
+  /** Id of the saved fox the draft came from (highlighted in the gallery); null for a fresh fox. */
   currentId: string | null;
   setPart: (slot: PartSlot, id: string) => void;
   setName: (name: string) => void;
   randomize: () => void;
-  /** Persist the draft and add it to (or update it in) the collection. */
+  /** Persist the draft and add it to the collection as a new fox (never overwrites). */
   save: () => SavedFox;
   loadFox: (id: string) => void;
   removeFox: (id: string) => void;
@@ -99,11 +99,9 @@ export const usePartsStore = create<PartsState>((set, get) => ({
   setName: (name) => set((s) => ({ parts: { ...s.parts, name } })),
   randomize: () => set((s) => ({ parts: randomParts(s.parts.name) })),
   save: () => {
-    const { parts, saved, currentId } = get();
-    const existing = currentId ? saved.find((f) => f.id === currentId) : undefined;
-    const entry: SavedFox = { id: existing?.id ?? newId(), parts: { ...parts }, savedAt: Date.now() };
-    const rest = saved.filter((f) => f.id !== entry.id);
-    const next = [entry, ...rest];
+    const { parts, saved } = get();
+    const entry: SavedFox = { id: newId(), parts: { ...parts }, savedAt: Date.now() };
+    const next = [entry, ...saved];
     set({ saved: next, currentId: entry.id });
     persist(parts, next, entry.id);
     return entry;

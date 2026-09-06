@@ -52,7 +52,7 @@ describe("saved fox collection", () => {
     usePartsStore.setState({ parts: { ...DEFAULT_PARTS }, saved: [], currentId: null });
   });
 
-  it("save adds a fox and re-saving the loaded fox updates it in place", () => {
+  it("every save adds a new fox, even after loading one, so nothing is overwritten", () => {
     const s = usePartsStore.getState();
     s.setName("Pixel");
     const first = s.save();
@@ -60,11 +60,11 @@ describe("saved fox collection", () => {
     expect(usePartsStore.getState().currentId).toBe(first.id);
 
     usePartsStore.getState().setPart("body", "tall");
-    usePartsStore.getState().save();
+    const second = usePartsStore.getState().save();
     const saved = usePartsStore.getState().saved;
-    expect(saved).toHaveLength(1);
-    expect(saved[0].id).toBe(first.id);
-    expect(saved[0].parts.body).toBe("tall");
+    expect(saved).toHaveLength(2);
+    expect(second.id).not.toBe(first.id);
+    expect(saved.map((f) => f.parts.body)).toEqual(["tall", DEFAULT_PARTS.body]);
   });
 
   it("newFox starts a separate entry on the next save", () => {

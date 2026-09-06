@@ -110,7 +110,6 @@ export function PartsBuilder({
   const save = usePartsStore((s) => s.save);
   const hydrate = usePartsStore((s) => s.hydrate);
   const savedCount = usePartsStore((s) => s.saved.length);
-  const currentId = usePartsStore((s) => s.currentId);
 
   const [moduleId, setModuleId] = useState(MODULES[0].id);
   const [savedFlash, setSavedFlash] = useState(false);
@@ -167,7 +166,7 @@ export function PartsBuilder({
               )}
               {savedFlash && (
                 <span className="save-flash" role="status">
-                  {currentId ? "Updated!" : "Saved!"}
+                  Saved!
                 </span>
               )}
             </div>

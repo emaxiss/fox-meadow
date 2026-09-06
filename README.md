@@ -24,9 +24,9 @@ tablet, and phone.
 
 ### My foxes
 
-**Save my fox** keeps the fox in a collection (localStorage, `src/state/partsStore.ts`).
-Saving again while editing a loaded fox updates it in place; **+ New fox** starts a
-fresh one. The **My foxes** screen (`src/builder/FoxGallery.tsx`) lists every saved fox
+**Save my fox** adds the fox to a collection (localStorage, `src/state/partsStore.ts`).
+Every save is a new fox, so editing a loaded one and saving keeps both; **+ New fox**
+starts from defaults. The **My foxes** screen (`src/builder/FoxGallery.tsx`) lists every saved fox
 with Play, Edit and Delete.
 
 ### Runner mini-game
