@@ -152,35 +152,26 @@ join(["Fox_Forelock_1","Fox_Forelock_2","Fox_Forelock_3"],"HairTuft",'orange')
 join(["Fox_Chest_SoftLayer_1","Fox_Chest_SoftLayer_2","Fox_Chest_SoftLayer_3"],"Chest",'cream')
 
 
-# ---- cheek tufts: pull the side tufts in toward the skull so they read as soft pads
-def smooth(t):
-    t=max(0.0,min(1.0,t)); return t*t*(3-2*t)
-for name in ("Head","Muzzle"):
-    me=bpy.data.objects[name].data
-    moved=0
-    for v in me.vertices:
-        r=abs(v.co.x)
-        if r<=0.15 or v.co.y>0.02: continue
-        wz=smooth((v.co.z-0.40)/0.05)*(1-smooth((v.co.z-0.60)/0.07))
-        if wz<=0: continue
-        keep=0.15+(r-0.15)*0.38
-        v.co.x=(keep+(r-keep)*(1-wz))*(1 if v.co.x>0 else -1)
-        # tuck the tuft back toward the head too
-        v.co.y+=wz*smooth((r-0.15)/0.14)*0.035
-        moved+=1
-    me.update(); print("slimmed",name,moved)
-
-# ---- blush: shallow discs conformed onto the cheek surface
+# ---- blush: flat subdivided discs snapped onto the cheek surface (no bulge)
+import math
 for s,sx in (('L',1),('R',-1)):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1.0, location=(sx*0.135,-0.27,0.555))
+    bpy.ops.mesh.primitive_circle_add(vertices=24, radius=0.034, fill_type='TRIFAN',
+        location=(sx*0.16,-0.33,0.56), rotation=(math.pi/2, 0, sx*0.45))
     b=bpy.context.active_object; b.name=f"Blush.{s}"
-    b.scale=(0.030,0.09,0.019); b.rotation_euler=(0,0,sx*0.35)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bm=bmesh.new(); bm.from_mesh(b.data)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
+    bm.to_mesh(b.data); bm.free()
     mod=b.modifiers.new("wrap",'SHRINKWRAP'); mod.target=bpy.data.objects["Muzzle"]
-    mod.wrap_method='PROJECT'; mod.use_project_y=True; mod.use_negative_direction=True; mod.use_positive_direction=False
-    mod.offset=0.002; mod.cull_face='OFF'
     mod.auxiliary_target=bpy.data.objects["Head"]
+    mod.wrap_method='NEAREST_SURFACEPOINT'; mod.offset=0.003
     bpy.ops.object.modifier_apply(modifier="wrap")
+    # face outward
+    bm=bmesh.new(); bm.from_mesh(b.data); bm.normal_update()
+    avg=Vector((0,0,0))
+    for f in bm.faces: avg+=f.normal
+    if avg.dot(Vector((sx,-1,0)))<0: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bm.to_mesh(b.data); bm.free()
     b.data.materials.append(MATS['pink'])
     for c in b.users_collection: c.objects.unlink(b)
     FOX.objects.link(b)
