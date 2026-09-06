@@ -250,7 +250,73 @@ function Eyes({ style, p }: { style: string; p: Palette }) {
   const cxL = 134;
   const cxR = 186;
   const cy = 110;
+  // open eye with a fur-coloured lid across the top; `slant` > 0 lowers the
+  // inner corner (angry), < 0 lowers the outer corner (sad)
+  const lidded = (cx: number, mirror: number, slant: number, cover: number) => {
+    const inner = cx + mirror * 11;
+    const outer = cx - mirror * 11;
+    const yInner = cy - 10 + cover + slant * 6;
+    const yOuter = cy - 10 + cover - slant * 6;
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r="9" fill={p.eye} />
+        <circle cx={cx - 3} cy={cy - 3} r="3" fill="#FFF" />
+        <path d={`M${outer},${cy - 14} L${inner},${cy - 14} L${inner},${yInner} L${outer},${yOuter} Z`} fill={p.main} />
+        <line x1={outer} y1={yOuter} x2={inner} y2={yInner} stroke={INK} strokeWidth="2.5" strokeLinecap="round" />
+        <line
+          x1={outer - mirror * 1}
+          y1={yOuter - 9 + slant * 3}
+          x2={inner}
+          y2={yInner - 9 - slant * 5}
+          stroke={p.shade}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+      </g>
+    );
+  };
   switch (style) {
+    case "angry":
+      return (
+        <g>
+          {lidded(cxL, 1, 1, 4)}
+          {lidded(cxR, -1, 1, 4)}
+        </g>
+      );
+    case "sad":
+      return (
+        <g>
+          {lidded(cxL, 1, -1, 3)}
+          {lidded(cxR, -1, -1, 3)}
+        </g>
+      );
+    case "surprised":
+      return (
+        <g>
+          <circle cx={cxL} cy={cy} r="12" fill="#FFF" />
+          <circle cx={cxR} cy={cy} r="12" fill="#FFF" />
+          <circle cx={cxL} cy={cy} r="7.5" fill={p.eye} />
+          <circle cx={cxR} cy={cy} r="7.5" fill={p.eye} />
+          <circle cx={cxL} cy={cy} r="3.2" fill={INK} />
+          <circle cx={cxR} cy={cy} r="3.2" fill={INK} />
+          <circle cx={cxL - 3} cy={cy - 3.5} r="2.2" fill="#FFF" />
+          <circle cx={cxR - 3} cy={cy - 3.5} r="2.2" fill="#FFF" />
+        </g>
+      );
+    case "wink":
+      return (
+        <g>
+          <path
+            d={`M${cxL - 10},${cy + 3} Q${cxL},${cy - 8} ${cxL + 10},${cy + 3}`}
+            stroke={p.eye}
+            strokeWidth="5.5"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <circle cx={cxR} cy={cy} r="9" fill={p.eye} />
+          <circle cx={cxR - 3} cy={cy - 3} r="3" fill="#FFF" />
+        </g>
+      );
     case "happy":
       return (
         <g
@@ -266,12 +332,12 @@ function Eyes({ style, p }: { style: string; p: Palette }) {
     case "sparkle":
       return (
         <g>
-          <circle cx={cxL} cy={cy} r="10.5" fill={p.eye} />
-          <circle cx={cxR} cy={cy} r="10.5" fill={p.eye} />
-          <circle cx={cxL - 3.5} cy={cy - 3.5} r="3.6" fill="#FFF" />
-          <circle cx={cxR - 3.5} cy={cy - 3.5} r="3.6" fill="#FFF" />
-          <circle cx={cxL + 3.5} cy={cy + 3.5} r="1.8" fill="#FFF" />
-          <circle cx={cxR + 3.5} cy={cy + 3.5} r="1.8" fill="#FFF" />
+          <circle cx={cxL} cy={cy} r="9" fill={p.eye} />
+          <circle cx={cxR} cy={cy} r="9" fill={p.eye} />
+          <circle cx={cxL - 3} cy={cy - 3} r="3.8" fill="#FFF" />
+          <circle cx={cxR - 3} cy={cy - 3} r="3.8" fill="#FFF" />
+          <circle cx={cxL + 3.5} cy={cy + 3.5} r="1.9" fill="#FFF" />
+          <circle cx={cxR + 3.5} cy={cy + 3.5} r="1.9" fill="#FFF" />
         </g>
       );
     case "sleepy":

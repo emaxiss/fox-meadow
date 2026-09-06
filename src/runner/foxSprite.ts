@@ -177,7 +177,7 @@ function drawEar(ctx: CanvasRenderingContext2D, p: Palette, style: string, x: nu
 }
 
 function drawEye(ctx: CanvasRenderingContext2D, p: Palette, style: string, x: number, y: number) {
-  if (style === "happy") {
+  if (style === "happy" || style === "wink") {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
@@ -186,7 +186,8 @@ function drawEye(ctx: CanvasRenderingContext2D, p: Palette, style: string, x: nu
     ctx.stroke();
     return;
   }
-  const r = style === "sparkle" ? 1.2 : 1;
+  const r = style === "surprised" ? 1.25 : 1;
+  const shineR = style === "sparkle" ? 1.6 : 1;
   ctx.fillStyle = "#FFFFFF";
   ctx.beginPath();
   ctx.ellipse(x, y, 7.5 * r, 8.5 * r, 0, 0, Math.PI * 2);
@@ -197,18 +198,36 @@ function drawEye(ctx: CanvasRenderingContext2D, p: Palette, style: string, x: nu
   ctx.fill();
   ctx.fillStyle = INK;
   ctx.beginPath();
-  ctx.arc(x + 1.5, y + 1, 3 * r, 0, Math.PI * 2);
+  ctx.arc(x + 1.5, y + 1, (style === "surprised" ? 2 : 3) * r, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#FFFFFF";
   ctx.beginPath();
-  ctx.arc(x - 0.5, y - 2, 1.7 * r, 0, Math.PI * 2);
-  if (style === "sparkle") ctx.arc(x + 3, y + 3, 1.1, 0, Math.PI * 2);
+  ctx.arc(x - 0.5, y - 2, 1.7 * r * shineR, 0, Math.PI * 2);
+  if (style === "sparkle") ctx.arc(x + 3, y + 3, 1.3, 0, Math.PI * 2);
   ctx.fill();
   if (style === "sleepy") {
     ctx.fillStyle = p.main;
     ctx.beginPath();
     ctx.ellipse(x, y - 6.5 * r, 8.5 * r, 6 * r, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+  if (style === "angry" || style === "sad") {
+    // slanted upper lid: angry drops the inner (forward) corner, sad the outer
+    const slant = style === "angry" ? 1 : -1;
+    ctx.fillStyle = p.main;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y - 12);
+    ctx.lineTo(x + 10, y - 12);
+    ctx.lineTo(x + 10, y - 3 - slant * 3);
+    ctx.lineTo(x - 10, y - 3 + slant * 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y - 3 + slant * 3);
+    ctx.lineTo(x + 10, y - 3 - slant * 3);
+    ctx.stroke();
   }
 }
 

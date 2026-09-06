@@ -42,6 +42,10 @@ export const EYE_STYLES: PartOption[] = [
   { id: "happy", label: "Happy" },
   { id: "sparkle", label: "Sparkle" },
   { id: "sleepy", label: "Sleepy" },
+  { id: "angry", label: "Angry" },
+  { id: "sad", label: "Sad" },
+  { id: "surprised", label: "Surprised" },
+  { id: "wink", label: "Wink" },
 ];
 
 export const EAR_STYLES: PartOption[] = [

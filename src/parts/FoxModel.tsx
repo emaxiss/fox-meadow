@@ -25,6 +25,71 @@ function apply(node: THREE.Object3D | undefined, fn: (n: THREE.Object3D) => void
   if (node) fn(node);
 }
 
+/**
+ * Eye expressions. Lids are fur-coloured caps that hug the eyeball; `top` and
+ * `bottom` are how far each lid closes (0 open .. 0.5 meets at the centre),
+ * `tilt` slants the lid edge (positive = inner corner up, mirrored per side),
+ * brows rotate about their centre (`browInner` positive = inner end up) and
+ * lift along the head.
+ */
+interface Expression {
+  top: number;
+  bottom: number;
+  /** lean a lid's pole toward the viewer (negative) or away: seen from the
+   *  front, a forward-leaning lower lid bows upward like a smiling squint */
+  topLean: number;
+  bottomLean: number;
+  tilt: number;
+  scale: [number, number, number];
+  pupil: number;
+  shine: boolean;
+  /** highlight size; sparkle turns them up without growing the eye */
+  shineScale: number;
+  browInner: number;
+  browLift: number;
+}
+const OPEN: Expression = {
+  top: 0.2, bottom: 0.05, topLean: 0, bottomLean: 0, tilt: 0, scale: [1, 1, 1],
+  pupil: 1, shine: true, shineScale: 1, browInner: 0, browLift: 0,
+};
+const EXPRESSIONS: Record<string, Expression | { L: Expression; R: Expression }> = {
+  round: OPEN,
+  // a real smile squints from below: the lower lid pushes up past the centre
+  happy: { ...OPEN, top: 0.2, bottom: 0.46, bottomLean: -0.95, browInner: 0.12, browLift: 0.004 },
+  sparkle: { ...OPEN, top: 0.16, bottom: 0.04, shineScale: 1.8, browLift: 0.006 },
+  sleepy: { ...OPEN, top: 0.58, bottom: 0.14, shine: false, browLift: -0.008 },
+  angry: { ...OPEN, top: 0.42, bottom: 0.2, tilt: -0.55, browInner: -0.6, browLift: -0.012, shine: false },
+  sad: { ...OPEN, top: 0.4, bottom: 0.16, tilt: 0.5, browInner: 0.55, browLift: 0.006 },
+  surprised: { ...OPEN, top: 0.05, bottom: 0, pupil: 0.62, browInner: 0.1, browLift: 0.022 },
+  wink: {
+    L: { ...OPEN, top: 0.5, topLean: 0.55, bottom: 0.64, bottomLean: -0.7, shine: false, browInner: 0.12, browLift: 0.005 },
+    R: { ...OPEN, top: 0.18, bottom: 0.08, browLift: 0.004 },
+  },
+};
+function expressionFor(style: string, side: "L" | "R"): Expression {
+  const e = EXPRESSIONS[style] ?? OPEN;
+  return "L" in e ? e[side] : e;
+}
+
+/** A polar cap of the eye's ellipsoid, in model coordinates (z up, face -y). */
+function capGeometry(
+  c: THREE.Vector3,
+  r: THREE.Vector3,
+  thetaStart: number,
+  thetaLength: number,
+  tilt: number,
+  lean: number,
+  inflate: number,
+) {
+  const g = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, thetaStart, Math.max(thetaLength, 0.001));
+  g.rotateX(Math.PI / 2 + lean); // pole from +y to +z (model up), then lean toward/away from the face
+  g.rotateY(tilt); // slant the lid edge around the eye's depth axis
+  g.scale(r.x * inflate, r.y * inflate, r.z * inflate);
+  g.translate(c.x, c.y, c.z);
+  return g;
+}
+const LID_PARTS = ["LidTop", "LidBot", "LashTop", "LashBot"] as const;
+
 export function FoxModel({ parts }: { parts: FoxParts }) {
   const { scene } = useGLTF(MODEL_URL);
 
@@ -47,6 +112,28 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
         o.material = mats.get(name)!;
       }
     });
+    // Eyelids: fur-coloured caps plus a dark lash band, generated per eye and
+    // reshaped per expression (geometry is rebuilt when the style changes).
+    const lidMat = mats.get("orange")!.clone();
+    lidMat.name = "lid";
+    mats.set("lid", lidMat);
+    const lashMat = mats.get("black")!.clone();
+    lashMat.name = "lash";
+    mats.set("lash", lashMat);
+    for (const side of ["L", "R"] as const) {
+      const eye = clone.getObjectByName(`EyeWhite.${side}`) ?? clone.getObjectByName(`EyeWhite${side}`);
+      if (!(eye instanceof THREE.Mesh)) continue;
+      eye.geometry.computeBoundingBox();
+      const bb = eye.geometry.boundingBox!;
+      const c = bb.getCenter(new THREE.Vector3());
+      const r = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+      for (const part of LID_PARTS) {
+        const m = new THREE.Mesh(new THREE.BufferGeometry(), part.startsWith("Lash") ? lashMat : lidMat);
+        m.name = `${part}.${side}`;
+        m.userData.eye = { c, r };
+        clone.add(m);
+      }
+    }
     // The GLB is authored z-up; stand it upright for three.js (y-up).
     clone.rotation.x = -Math.PI / 2;
     // Normalize: height 2.9 units, centered, feet on y=0 (matches the stage).
@@ -71,6 +158,7 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
   useEffect(() => {
     const fur = findFurColor(parts.furColor);
     fox.mats.get("orange")?.color.set(fur.main);
+    fox.mats.get("lid")?.color.set(fur.main);
     fox.mats.get("brown")?.color.set(fur.shade);
     fox.mats.get("tail")?.color.set(findTailColor(parts).main);
     fox.mats.get("ear")?.color.set(findEarColor(parts).main);
@@ -259,20 +347,74 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
     apply(n("Chest"), (c) => (c.visible = fluffy));
     apply(n("HairTuft"), (c) => (c.visible = fluffy));
 
-    // eyes: squash the whole eye stack for lids, grow it for sparkle
-    for (const side of ["L", "R"]) {
+    // eyes: reshape the lid caps per expression, then scale the whole stack
+    // with the head shape (and any expression size) around the eye centre
+    for (const side of ["L", "R"] as const) {
+      const ex = expressionFor(parts.eyes, side);
+      const sign = side === "L" ? 1 : -1;
       const eyeA = anchor(`EyeWhite.${side}`, "center");
-      const stack = [`EyeWhite.${side}`, `Iris.${side}`, `Pupil.${side}`, `Eyelid.${side}`, `EyeShine.${side}`];
+      const top = n(`LidTop.${side}`);
+      const bot = n(`LidBot.${side}`);
+      const lashTop = n(`LashTop.${side}`);
+      const lashBot = n(`LashBot.${side}`);
+      const eyeInfo = top instanceof THREE.Mesh ? (top.userData.eye as { c: THREE.Vector3; r: THREE.Vector3 } | undefined) : undefined;
+      if (eyeInfo) {
+        const { c, r } = eyeInfo;
+        const tilt = sign * ex.tilt;
+        const topLen = ex.top * Math.PI;
+        const botLen = ex.bottom * Math.PI;
+        const reshape = (node: THREE.Object3D | undefined, geo: THREE.BufferGeometry, visible: boolean) => {
+          if (!(node instanceof THREE.Mesh)) return;
+          node.geometry.dispose();
+          node.geometry = geo;
+          node.visible = visible;
+          delete node.userData["anchor-center"];
+          delete node.userData["anchor-min"];
+          delete node.userData["anchor-max"];
+        };
+        const closed = ex.top >= 0.5; // a fully shut eye shows only the upper seam
+        reshape(top, capGeometry(c, r, 0, topLen, tilt, ex.topLean, 1.06), ex.top > 0.01);
+        reshape(lashTop, capGeometry(c, r, Math.max(0, topLen - 0.08), 0.11, tilt, ex.topLean, 1.075), ex.top > 0.01);
+        reshape(bot, capGeometry(c, r, Math.PI - botLen, botLen, tilt, ex.bottomLean, 1.06), ex.bottom > 0.01);
+        reshape(lashBot, capGeometry(c, r, Math.PI - botLen - 0.03, 0.09, tilt, ex.bottomLean, 1.075), ex.bottom > 0.02 && !closed);
+      }
+      const stack = [
+        `EyeWhite.${side}`, `Iris.${side}`,
+        `LidTop.${side}`, `LidBot.${side}`, `LashTop.${side}`, `LashBot.${side}`,
+      ];
+      stack.forEach((name) => setScaleComposed(n(name), headScale, headA, ex.scale, eyeA, lift));
       const shine = n(`EyeShine.${side}`);
-      const pupil = n(`Pupil.${side}`);
-      const eyeScale: [number, number, number] =
-        parts.eyes === "sleepy" ? [1, 1, 0.45]
-        : parts.eyes === "happy" ? [1, 1, 0.2]
-        : parts.eyes === "sparkle" ? [1.35, 1.1, 1.35]
-        : [1, 1, 1];
-      stack.forEach((name) => setScaleComposed(n(name), headScale, headA, eyeScale, eyeA, lift));
-      if (shine) shine.visible = parts.eyes === "round" || parts.eyes === "sparkle";
-      if (pupil) pupil.visible = parts.eyes !== "happy";
+      if (shine instanceof THREE.Mesh) {
+        // highlights grow about their own centre so they stay on the eye
+        const shineA = anchorOf(shine, "center");
+        const k = ex.shineScale;
+        setScaleComposed(shine, headScale, headA, [k, k, k], shineA, lift);
+        const off = shineA.clone().sub(eyeA ?? shineA);
+        shine.position.x += off.x * (ex.scale[0] - 1);
+        shine.position.y += off.y * (ex.scale[1] - 1);
+        shine.position.z += off.z * (ex.scale[2] - 1);
+      }
+      setScaleComposed(
+        n(`Pupil.${side}`),
+        headScale,
+        headA,
+        [ex.scale[0] * ex.pupil, ex.scale[1], ex.scale[2] * ex.pupil],
+        eyeA,
+        lift,
+      );
+      apply(n(`Eyelid.${side}`), (e) => (e.visible = false)); // replaced by the lash bands
+      apply(n(`EyeShine.${side}`), (e) => (e.visible = ex.shine));
+
+      // brows: rotate about their own centre (after the head-shape scale) and lift
+      const brow = n(`Brow.${side}`);
+      if (brow instanceof THREE.Mesh) {
+        const a = anchorOf(brow, "center");
+        const rot = new THREE.Euler(0, sign * ex.browInner, 0);
+        const sa = a.clone().multiply(brow.scale);
+        brow.rotation.copy(rot);
+        brow.position.add(sa).sub(sa.clone().applyEuler(rot));
+        brow.position.z += ex.browLift;
+      }
     }
 
     // nose
