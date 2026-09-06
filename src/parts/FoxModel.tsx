@@ -12,9 +12,9 @@ import {
 const MODEL_URL = "/models/cartoon_fox.glb";
 
 /**
- * The GLB fox (authored in Downloads, copied to public/models). All parts are
- * named nodes; the builder config drives per-node visibility/scale and
- * material colors. Material names: orange (fur), cream (belly/muzzle),
+ * The GLB fox (source: art/blender/cartoon_fox.blend, exported z-up). All
+ * parts are named nodes; the builder config drives per-node visibility/scale
+ * and material colors. Material names: orange (fur), cream (belly/muzzle),
  * black, white, iris, pink, brown.
  */
 
@@ -62,13 +62,20 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
     fox.mats.get("orange")?.color.set(fur.main);
     fox.mats.get("brown")?.color.set(fur.shade);
     fox.mats.get("cream")?.color.set(findBellyColor(parts.bellyColor).color);
-    fox.mats.get("iris")?.color.set(findEyeColor(parts.eyeColor).color);
+    const iris = fox.mats.get("iris");
+    if (iris) {
+      // flat iris reads as a black blob next to the pupil; lift it a little
+      iris.color.set(findEyeColor(parts.eyeColor).color);
+      iris.emissive.copy(iris.color).multiplyScalar(0.35);
+    }
   }, [fox, parts.furColor, parts.bellyColor, parts.eyeColor]);
 
   // Part styles → node transforms/visibility.
   // Mesh positions are baked into the geometry (all node transforms are
   // empty), so every scale/rotation must pivot around the part's own anchor,
-  // not the model origin.
+  // not the model origin. Parts that were split off one sculpt (belly from
+  // body, muzzle from head, inner ear from ear…) share their parent's anchor
+  // so they keep moving as one piece.
   useEffect(() => {
     // GLTFLoader sanitizes node names ("Tail.0" → "Tail0"); try both forms.
     const n = (name: string) =>
@@ -87,6 +94,10 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
       }
       return mesh.userData[key] as THREE.Vector3;
     };
+    const anchor = (name: string, zMode: ZMode) => {
+      const m = n(name);
+      return m instanceof THREE.Mesh ? anchorOf(m, zMode) : undefined;
+    };
 
     /** Scale a baked-geometry mesh around an anchor (its own by default). */
     const setScale = (
@@ -94,81 +105,127 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
       [sx, sy, sz]: [number, number, number],
       zMode: ZMode = "center",
       anchor?: THREE.Vector3,
+      lift = 0,
     ) => {
       if (!(node instanceof THREE.Mesh)) return;
       const a = anchor ?? anchorOf(node, zMode);
       node.rotation.set(0, 0, 0);
       node.scale.set(sx, sy, sz);
-      node.position.set(a.x * (1 - sx), a.y * (1 - sy), a.z * (1 - sz));
+      node.position.set(a.x * (1 - sx), a.y * (1 - sy), a.z * (1 - sz) + lift);
     };
-
-    /** Tilt a baked-geometry mesh sideways (about the length axis) around its base. */
-    const setTilt = (node: THREE.Object3D | undefined, angle: number) => {
+    const setScaleAll = (
+      names: string[],
+      s: [number, number, number],
+      zMode: ZMode,
+      a?: THREE.Vector3,
+      lift = 0,
+    ) => names.forEach((name) => setScale(n(name), s, zMode, a, lift));
+    /** Scale by `inner` around the part's own anchor, then by `outer` around a
+     *  parent anchor (eye style inside a reshaped head, say). */
+    const setScaleComposed = (
+      node: THREE.Object3D | undefined,
+      outer: [number, number, number],
+      outerA: THREE.Vector3 | undefined,
+      inner: [number, number, number],
+      innerA: THREE.Vector3 | undefined,
+      lift = 0,
+    ) => {
       if (!(node instanceof THREE.Mesh)) return;
-      const a = anchorOf(node, "min");
-      node.scale.set(1, 1, 1);
-      node.rotation.set(angle, 0, 0);
-      const rotated = a.clone().applyEuler(node.rotation);
-      node.position.copy(a.clone().sub(rotated));
+      const ai = innerA ?? anchorOf(node, "center");
+      const ao = outerA ?? ai;
+      node.rotation.set(0, 0, 0);
+      node.scale.set(outer[0] * inner[0], outer[1] * inner[1], outer[2] * inner[2]);
+      node.position.set(
+        outer[0] * (1 - inner[0]) * ai.x + (1 - outer[0]) * ao.x,
+        outer[1] * (1 - inner[1]) * ai.y + (1 - outer[1]) * ao.y,
+        outer[2] * (1 - inner[2]) * ai.z + (1 - outer[2]) * ao.z + lift,
+      );
     };
 
-    // Local axes of this model: x = head-to-tail length (head at -x),
-    // y = fox's left-right (face looks toward -y ≈ the camera), z = height.
+    /** Tilt a baked-geometry mesh sideways (about the length axis) around an anchor. */
+    const setTilt = (
+      node: THREE.Object3D | undefined,
+      angle: number,
+      a?: THREE.Vector3,
+      lift = 0,
+    ) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const base = a ?? anchorOf(node, "min");
+      node.scale.set(1, 1, 1);
+      node.rotation.set(0, angle, 0);
+      const rotated = base.clone().applyEuler(node.rotation);
+      node.position.copy(base.clone().sub(rotated));
+      node.position.z += lift;
+    };
+
+    // Local axes of this model: x = fox's left-right, y = head-to-tail length
+    // (face looks toward -y = the camera), z = height.
     // Bold scales — subtle ones read as "nothing happened".
 
-    // body shape (anchored at the ground so feet stay planted)
-    const body = n("Body");
-    if (parts.body === "chunky") setScale(body, [1.1, 1.55, 1.3], "min");
-    else if (parts.body === "tall") setScale(body, [0.9, 0.85, 1.6], "min");
-    else if (parts.body === "bean") setScale(body, [0.95, 0.9, 1.35], "min");
-    else setScale(body, [1, 1, 1]);
+    // body shape (anchored at the ground so feet stay planted); the cream
+    // belly and chest layers ride along with it
+    const bodyA = anchor("Body", "min");
+    const bodyGroup = ["Body", "Belly", "Chest"];
+    const bodyScale: [number, number, number] =
+      parts.body === "chunky" ? [1.55, 1.1, 1.3]
+      : parts.body === "tall" ? [0.85, 0.9, 1.6]
+      : parts.body === "bean" ? [0.9, 0.95, 1.35]
+      : [1, 1, 1];
+    setScaleAll(bodyGroup, bodyScale, "min", bodyA);
+    // the body grows up from its belly line, so the head rides up with its back
+    const bodyMesh = n("Body");
+    const bodyHeight =
+      bodyMesh instanceof THREE.Mesh
+        ? anchorOf(bodyMesh, "max").z - anchorOf(bodyMesh, "min").z
+        : 0;
+    const lift = (bodyScale[2] - 1) * bodyHeight;
 
-    // head shape (face plane is x-z, snout depth is y)
-    const head = n("Head");
-    if (parts.head === "chubby") setScale(head, [1.4, 1.1, 1.05]);
-    else if (parts.head === "heart") setScale(head, [1.25, 1, 1.25]);
-    else if (parts.head === "wedge") setScale(head, [1.0, 1.4, 0.9]);
-    else setScale(head, [1, 1, 1]);
+    // head shape: the whole face rig scales around the skull's center
+    const headA = anchor("Head", "center");
+    const headGroup = [
+      "Head", "Muzzle", "Blush.L", "Blush.R", "Brow.L", "Brow.R",
+      "EyeWhite.L", "EyeWhite.R", "Iris.L", "Iris.R", "Pupil.L", "Pupil.R",
+      "EyeShine.L", "EyeShine.R", "Eyelid.L", "Eyelid.R", "Nose", "Mouth", "HairTuft",
+    ];
+    const headScale: [number, number, number] =
+      parts.head === "chubby" ? [1.3, 1.05, 1.0]
+      : parts.head === "heart" ? [1.2, 1, 1.2]
+      : parts.head === "wedge" ? [0.95, 1.15, 0.95]
+      : [1, 1, 1];
+    setScaleAll(headGroup, headScale, "center", headA, lift);
 
     // ears (anchored at their base so they stay attached)
     for (const side of ["L", "R"] as const) {
-      const ear = n(`Ear.${side}`);
-      const inner = n(`InnerEar.${side}`);
+      const earA = anchor(`Ear.${side}`, "min");
+      const earGroup = [`Ear.${side}`, `InnerEar.${side}`, `EarTip.${side}`];
       const dir = side === "L" ? 1 : -1;
-      if (parts.ears === "big") {
-        setScale(ear, [1.25, 1.35, 1.75], "min");
-        setScale(inner, [1.25, 1.35, 1.75], "min");
-      } else if (parts.ears === "round") {
-        setScale(ear, [1.2, 1.45, 0.5], "min");
-        setScale(inner, [1.2, 1.45, 0.5], "min");
-      } else if (parts.ears === "folded") {
-        setTilt(ear, dir * 0.95);
-        setTilt(inner, dir * 0.95);
+      if (parts.ears === "big") setScaleAll(earGroup, [1.35, 1.25, 1.75], "min", earA, lift);
+      else if (parts.ears === "round") setScaleAll(earGroup, [1.45, 1.2, 0.5], "min", earA, lift);
+      else if (parts.ears === "folded")
+        earGroup.forEach((name) => setTilt(n(name), dir * 0.95, earA, lift));
+      else setScaleAll(earGroup, [1, 1, 1], "min", earA, lift);
+    }
+
+    // legs: long = the dark socks and the leg bands stretch up into the body
+    for (const leg of ["FL", "FR", "BL", "BR"]) {
+      const l = n(`Leg.${leg}`);
+      const p = n(`Paw.${leg}`);
+      if (parts.legs === "long") {
+        setScale(l, [0.85, 0.85, 3.2], "min");
+        setScale(p, [0.85, 0.85, 1.7], "min");
+      } else if (parts.legs === "socks") {
+        setScale(l, [1, 1, 1]);
+        setScale(p, [1.35, 1.35, 1.6], "min"); // bigger paw "boots"
       } else {
-        setScale(ear, [1, 1, 1]);
-        setScale(inner, [1, 1, 1]);
+        setScale(l, [1, 1, 1]);
+        setScale(p, [1, 1, 1]);
       }
     }
 
-    // legs: long = slimmer, much taller (grows into the body, feet planted)
-    for (const leg of ["FL", "FR", "BL", "BR"]) {
-      const l = n(`Leg.${leg}`);
-      if (parts.legs === "long") setScale(l, [0.8, 0.8, 1.7], "min");
-      else setScale(l, [1, 1, 1]);
-    }
-    // socks: bigger cream paw "boots"
-    for (const paw of ["FL", "FR", "BL", "BR"]) {
-      const p = n(`Paw.${paw}`);
-      if (parts.legs === "socks") setScale(p, [1.45, 1.45, 1.7], "min");
-      else setScale(p, [1, 1, 1]);
-    }
-
     // tail: 5 segments Tail.0..4 (4 is the pale tip). Styles pivot around the
-    // tail base so the whole tail flattens/shrinks as one piece; the authored
-    // tail curls high, so everything but "curl" takes the curl down.
-    const tail0 = n("Tail.0");
-    const tailBase =
-      tail0 instanceof THREE.Mesh ? anchorOf(tail0, "min") : undefined;
+    // tail base so the whole tail reshapes as one piece; the authored tail
+    // already sweeps low with an upturned tip (the "bushy" look).
+    const tailBase = anchor("Tail.0", "min");
     const segs = [0, 1, 2, 3, 4].map((i) => n(`Tail.${i}`));
     segs.forEach((s, i) => {
       if (!s) return;
@@ -177,37 +234,40 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
         s.visible = i === 0;
         setScale(s, [1.1, 1.1, 1], "min");
       } else if (parts.tail === "thin")
-        setScale(s, [0.65, 0.45, 0.4], "min", tailBase);
-      else if (parts.tail === "curl") setScale(s, [1, 1, 1]);
-      else setScale(s, [1.15, 1.6, 0.42], "min", tailBase); // bushy: fuller, much less curl
+        setScale(s, [0.5, 0.75, 0.75], "min", tailBase);
+      else if (parts.tail === "curl")
+        setScale(s, [1, 0.92, 1.35], "min", tailBase); // lifts the sweep higher
+      else setScale(s, [1.25, 1.08, 1], "min", tailBase); // bushy: plumper
     });
 
     // fur: fluffy extras
     const fluffy = parts.fur === "fluffy";
     apply(n("Chest"), (c) => (c.visible = fluffy));
     apply(n("HairTuft"), (c) => (c.visible = fluffy));
-    apply(n("Cheek.L"), (c) => (c.visible = fluffy));
-    apply(n("Cheek.R"), (c) => (c.visible = fluffy));
 
     // eyes: squash the whole eye stack for lids, grow it for sparkle
     for (const side of ["L", "R"]) {
-      const stack = [`EyeWhite.${side}`, `Iris.${side}`, `Pupil.${side}`].map(n);
+      const eyeA = anchor(`EyeWhite.${side}`, "center");
+      const stack = [`EyeWhite.${side}`, `Iris.${side}`, `Pupil.${side}`, `Eyelid.${side}`, `EyeShine.${side}`];
       const shine = n(`EyeShine.${side}`);
       const pupil = n(`Pupil.${side}`);
-      if (parts.eyes === "sleepy") stack.forEach((s) => setScale(s, [1, 1, 0.45]));
-      else if (parts.eyes === "happy") stack.forEach((s) => setScale(s, [1, 1, 0.2]));
-      else if (parts.eyes === "sparkle") stack.forEach((s) => setScale(s, [1.35, 1.1, 1.35]));
-      else stack.forEach((s) => setScale(s, [1, 1, 1]));
+      const eyeScale: [number, number, number] =
+        parts.eyes === "sleepy" ? [1, 1, 0.45]
+        : parts.eyes === "happy" ? [1, 1, 0.2]
+        : parts.eyes === "sparkle" ? [1.35, 1.1, 1.35]
+        : [1, 1, 1];
+      stack.forEach((name) => setScaleComposed(n(name), headScale, headA, eyeScale, eyeA, lift));
       if (shine) shine.visible = parts.eyes === "round" || parts.eyes === "sparkle";
       if (pupil) pupil.visible = parts.eyes !== "happy";
     }
 
     // nose
-    const nose = n("Nose");
-    if (parts.nose === "big") setScale(nose, [1.9, 1.4, 1.8]);
-    else if (parts.nose === "triangle") setScale(nose, [1.45, 1, 1.6]);
-    else if (parts.nose === "heart") setScale(nose, [1.7, 1.2, 1.1]);
-    else setScale(nose, [1, 1, 1]);
+    const noseScale: [number, number, number] =
+      parts.nose === "big" ? [1.9, 1.4, 1.8]
+      : parts.nose === "triangle" ? [1.45, 1, 1.6]
+      : parts.nose === "heart" ? [1.7, 1.2, 1.1]
+      : [1, 1, 1];
+    setScaleComposed(n("Nose"), headScale, headA, noseScale, anchor("Nose", "center"), lift);
   }, [nodes, parts]);
 
   // idle motion + part-change pop

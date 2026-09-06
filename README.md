@@ -152,3 +152,16 @@ From the original spec, not yet built:
 ## License
 
 Private. Not for distribution.
+
+## 3D model
+
+The builder loads `public/models/cartoon_fox.glb` (z-up, ~85k tris, 1.6 MB). The
+editable source is `art/blender/cartoon_fox.blend`; `art/blender/sculpt-pass/` holds
+the sculpt it was split from plus its progress renders.
+
+`src/parts/FoxModel.tsx` finds parts by node name and recolours by material name
+(`orange`, `cream`, `brown`, `black`, `white`, `iris`, `pink`). Node transforms are
+empty (geometry is baked), so parts split from one sculpt (`Body`/`Belly`/`Chest`,
+`Head`/`Muzzle`/face pieces, `Ear`/`InnerEar`/`EarTip`) are scaled around a shared
+anchor so they keep moving as one piece. Keep node and material names exact when
+re-exporting from Blender.

@@ -75,12 +75,12 @@ export interface FurColor {
 }
 
 export const FUR_COLORS: FurColor[] = [
-  { id: "classic", label: "Classic", main: "#F08A3C", shade: "#C75E1E" },
-  { id: "golden", label: "Golden", main: "#F2B441", shade: "#CE8A1B" },
-  { id: "cherry", label: "Cherry", main: "#E25A48", shade: "#B23A2C" },
-  { id: "berry", label: "Berry", main: "#9D6BD1", shade: "#7647A8" },
-  { id: "ocean", label: "Ocean", main: "#4E9AD6", shade: "#2F6FA6" },
-  { id: "arctic", label: "Arctic", main: "#E7E1D6", shade: "#B9AE9D" },
+  { id: "classic", label: "Classic", main: "#F5781C", shade: "#5A3320" },
+  { id: "golden", label: "Golden", main: "#F2B441", shade: "#7A4A14" },
+  { id: "cherry", label: "Cherry", main: "#E25A48", shade: "#6E241C" },
+  { id: "berry", label: "Berry", main: "#9D6BD1", shade: "#4A2C6E" },
+  { id: "ocean", label: "Ocean", main: "#4E9AD6", shade: "#1F4A70" },
+  { id: "arctic", label: "Arctic", main: "#E7E1D6", shade: "#8E8274" },
 ];
 
 export interface BellyColor {
@@ -90,7 +90,7 @@ export interface BellyColor {
 }
 
 export const BELLY_COLORS: BellyColor[] = [
-  { id: "cream", label: "Cream", color: "#FFF3E0" },
+  { id: "cream", label: "Cream", color: "#FBE8C8" },
   { id: "snow", label: "Snow", color: "#FFFFFF" },
   { id: "peach", label: "Peach", color: "#FFD9BE" },
   { id: "smoke", label: "Smoke", color: "#E9E4EA" },
