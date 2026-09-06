@@ -108,6 +108,7 @@ export function PartsBuilder({
   const setName = usePartsStore((s) => s.setName);
   const randomize = usePartsStore((s) => s.randomize);
   const save = usePartsStore((s) => s.save);
+  const saveDraft = usePartsStore((s) => s.saveDraft);
   const hydrate = usePartsStore((s) => s.hydrate);
   const savedCount = usePartsStore((s) => s.saved.length);
 
@@ -157,7 +158,7 @@ export function PartsBuilder({
                   type="button"
                   className="play-btn"
                   onClick={() => {
-                    save();
+                    saveDraft();
                     onPlay();
                   }}
                 >

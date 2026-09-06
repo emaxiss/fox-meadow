@@ -102,3 +102,10 @@ describe("saved fox collection", () => {
     expect(usePartsStore.getState().currentId).toBe(pixel.id);
   });
 });
+
+it("saveDraft persists the draft without adding to the collection", () => {
+  usePartsStore.setState({ parts: { ...DEFAULT_PARTS, name: "Draft" }, saved: [], currentId: null });
+  usePartsStore.getState().saveDraft();
+  expect(usePartsStore.getState().saved).toHaveLength(0);
+  expect(JSON.parse(localStorage.getItem(PARTS_LS_KEY) ?? "{}").name).toBe("Draft");
+});

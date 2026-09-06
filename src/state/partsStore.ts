@@ -32,6 +32,8 @@ interface PartsState {
   randomize: () => void;
   /** Persist the draft and add it to the collection as a new fox (never overwrites). */
   save: () => SavedFox;
+  /** Persist only the working draft (survives reloads, not in the collection). */
+  saveDraft: () => void;
   loadFox: (id: string) => void;
   removeFox: (id: string) => void;
   /** Start a fresh fox (defaults, not tied to a saved one). */
@@ -105,6 +107,9 @@ export const usePartsStore = create<PartsState>((set, get) => ({
     set({ saved: next, currentId: entry.id });
     persist(parts, next, entry.id);
     return entry;
+  },
+  saveDraft: () => {
+    write(PARTS_LS_KEY, JSON.stringify(get().parts));
   },
   loadFox: (id) => {
     const fox = get().saved.find((f) => f.id === id);
