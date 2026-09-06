@@ -6,6 +6,11 @@ import {
   isValidOption,
   randomParts,
   sanitizeParts,
+  findFurColor,
+  findTailColor,
+  findEarColor,
+  findPawColor,
+  MATCH,
   type PartSlot,
 } from "./parts";
 
@@ -62,5 +67,19 @@ describe("randomParts", () => {
         expect(isValidOption(slot, p[slot])).toBe(true);
       }
     }
+  });
+});
+
+describe("per-part colours", () => {
+  it("match follows the main fur; explicit ids override it", () => {
+    const base = { ...DEFAULT_PARTS, furColor: "ocean" };
+    expect(findTailColor(base)).toEqual(findFurColor("ocean"));
+    expect(findEarColor(base)).toEqual(findFurColor("ocean"));
+    expect(findPawColor(base)).toBe(findFurColor("ocean").shade);
+    const custom = { ...base, tailColor: "rose", earColor: "mint", pawColor: "snow" };
+    expect(findTailColor(custom).id).toBe("rose");
+    expect(findEarColor(custom).id).toBe("mint");
+    expect(findPawColor(custom)).toBe("#FFFFFF");
+    expect(DEFAULT_PARTS.tailColor).toBe(MATCH);
   });
 });

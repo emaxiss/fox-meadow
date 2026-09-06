@@ -6,6 +6,9 @@ import {
   findFurColor,
   findBellyColor,
   findEyeColor,
+  findTailColor,
+  findEarColor,
+  findPawColor,
 } from "../parts/parts";
 import type { FoxPose } from "./pose";
 
@@ -17,9 +20,13 @@ interface Palette {
   shade: string;
   belly: string;
   eye: string;
-  /** main/shade pushed into shadow for the far-side legs */
+  tail: string;
+  ear: string;
+  earShade: string;
+  paw: string;
+  /** main/paw pushed into shadow for the far-side legs */
   farMain: string;
-  farShade: string;
+  farPaw: string;
 }
 
 function darken(hex: string, amount: number): string {
@@ -33,13 +40,19 @@ function darken(hex: string, amount: number): string {
 
 export function paletteFor(parts: FoxParts): Palette {
   const fur = findFurColor(parts.furColor);
+  const ear = findEarColor(parts);
+  const paw = findPawColor(parts);
   return {
     main: fur.main,
     shade: fur.shade,
     belly: findBellyColor(parts.bellyColor).color,
     eye: findEyeColor(parts.eyeColor).color,
+    tail: findTailColor(parts).main,
+    ear: ear.main,
+    earShade: ear.shade,
+    paw,
     farMain: darken(fur.main, 0.22),
-    farShade: darken(fur.shade, 0.2),
+    farPaw: darken(paw, 0.2),
   };
 }
 
@@ -119,7 +132,7 @@ function drawTail(ctx: CanvasRenderingContext2D, p: Palette, style: string, root
     ctx.quadraticCurveTo(mx, my, endX, endY);
     ctx.stroke();
   };
-  stroke(p.main, width, 0);
+  stroke(p.tail, width, 0);
   if (style !== "stub") stroke(p.belly, width * 0.82, 0.62);
 }
 
@@ -129,7 +142,7 @@ function drawEar(ctx: CanvasRenderingContext2D, p: Palette, style: string, x: nu
   ctx.rotate(-0.35 + lag);
   const h = style === "big" ? 30 : style === "folded" ? 14 : style === "round" ? 18 : 23;
   const w = style === "big" ? 15 : 12;
-  ctx.fillStyle = p.main;
+  ctx.fillStyle = p.ear;
   ctx.beginPath();
   if (style === "round") {
     ctx.ellipse(0, -h * 0.5, w * 0.8, h * 0.55, 0, 0, Math.PI * 2);
@@ -142,7 +155,7 @@ function drawEar(ctx: CanvasRenderingContext2D, p: Palette, style: string, x: nu
   ctx.fill();
   // dark tip + cream inner
   if (style !== "round" && style !== "folded") {
-    ctx.fillStyle = p.shade;
+    ctx.fillStyle = p.earShade;
     ctx.beginPath();
     ctx.moveTo(-w * 0.22, -h * 0.68);
     ctx.quadraticCurveTo(0, -h * 1.02, w * 0.22, -h * 0.68);
@@ -246,8 +259,8 @@ export function drawFox(ctx: CanvasRenderingContext2D, parts: FoxParts, pose: Fo
 
   drawTail(ctx, p, parts.tail, -bodyRx + 10, bodyY - 2, pose.tail);
   // far legs first, in shadow
-  drawLeg(ctx, { ...back, hipX: back.hipX - 6, width: 11 }, pose.legs.br, pose.knees.br, p.farMain, p.farShade, socks);
-  drawLeg(ctx, { ...front, hipX: front.hipX - 6, width: 10.5 }, pose.legs.fr, pose.knees.fr, p.farMain, p.farShade, socks);
+  drawLeg(ctx, { ...back, hipX: back.hipX - 6, width: 11 }, pose.legs.br, pose.knees.br, p.farMain, p.farPaw, socks);
+  drawLeg(ctx, { ...front, hipX: front.hipX - 6, width: 10.5 }, pose.legs.fr, pose.knees.fr, p.farMain, p.farPaw, socks);
 
   // body
   ctx.fillStyle = p.main;
@@ -260,8 +273,8 @@ export function drawFox(ctx: CanvasRenderingContext2D, parts: FoxParts, pose: Fo
   ctx.fill();
 
   // near legs
-  drawLeg(ctx, back, pose.legs.bl, pose.knees.bl, p.main, p.shade, socks);
-  drawLeg(ctx, front, pose.legs.fl, pose.knees.fl, p.main, p.shade, socks);
+  drawLeg(ctx, back, pose.legs.bl, pose.knees.bl, p.main, p.paw, socks);
+  drawLeg(ctx, front, pose.legs.fl, pose.knees.fl, p.main, p.paw, socks);
 
   // chest floof
   if (parts.fur === "fluffy") {

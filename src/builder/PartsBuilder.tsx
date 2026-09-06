@@ -6,6 +6,8 @@ import {
   FUR_COLORS,
   BELLY_COLORS,
   EYE_COLORS,
+  PAW_COLORS,
+  MATCH,
   type FoxParts,
   type PartSlot,
 } from "../parts/parts";
@@ -16,10 +18,18 @@ import { SurpriseButton } from "./SurpriseButton";
 
 const FACE_SLOTS: PartSlot[] = ["eyes", "ears", "mouth", "nose"];
 
+/** "Match fur" swatch: a soft two-tone so it reads as "same as the coat". */
+const MATCH_SWATCH =
+  "repeating-linear-gradient(135deg, #F5781C 0 6px, #FBE8C8 6px 12px)";
+
+const FUR_SWATCHES = Object.fromEntries(FUR_COLORS.map((f) => [f.id, f.main]));
 const SWATCHES: Partial<Record<PartSlot, Record<string, string>>> = {
-  furColor: Object.fromEntries(FUR_COLORS.map((f) => [f.id, f.main])),
+  furColor: FUR_SWATCHES,
   bellyColor: Object.fromEntries(BELLY_COLORS.map((b) => [b.id, b.color])),
   eyeColor: Object.fromEntries(EYE_COLORS.map((e) => [e.id, e.color])),
+  tailColor: { [MATCH]: MATCH_SWATCH, ...FUR_SWATCHES },
+  earColor: { [MATCH]: MATCH_SWATCH, ...FUR_SWATCHES },
+  pawColor: Object.fromEntries(PAW_COLORS.map((c) => [c.id, c.id === MATCH ? MATCH_SWATCH : c.color])),
 };
 
 function OptionGrid({

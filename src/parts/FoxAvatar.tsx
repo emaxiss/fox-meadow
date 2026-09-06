@@ -4,6 +4,9 @@ import {
   findFurColor,
   findBellyColor,
   findEyeColor,
+  findTailColor,
+  findEarColor,
+  findPawColor,
 } from "./parts";
 
 /**
@@ -20,6 +23,11 @@ interface Palette {
   shade: string;
   belly: string;
   eye: string;
+  tail: string;
+  tailShade: string;
+  ear: string;
+  earShade: string;
+  paw: string;
 }
 
 function Mirror({ children }: { children: JSX.Element }) {
@@ -74,7 +82,7 @@ function Tail({ style, p }: { style: string; p: Palette }) {
           <path
             d="M214,286 C280,280 300,222 262,204 C236,192 228,224 252,228"
             fill="none"
-            stroke={p.main}
+            stroke={p.tail}
             strokeWidth="27"
             strokeLinecap="round"
           />
@@ -87,7 +95,7 @@ function Tail({ style, p }: { style: string; p: Palette }) {
           <path
             d="M214,288 C272,278 292,232 274,190"
             fill="none"
-            stroke={p.main}
+            stroke={p.tail}
             strokeWidth="15"
             strokeLinecap="round"
           />
@@ -97,7 +105,7 @@ function Tail({ style, p }: { style: string; p: Palette }) {
     case "stub":
       return (
         <g>
-          <circle cx="222" cy="278" r="25" fill={p.main} />
+          <circle cx="222" cy="278" r="25" fill={p.tail} />
           <circle cx="228" cy="272" r="11" fill={p.belly} />
         </g>
       );
@@ -106,11 +114,11 @@ function Tail({ style, p }: { style: string; p: Palette }) {
         <g>
           <path
             d="M204,304 C272,302 308,252 288,176 C296,164 296,164 288,158 C244,148 218,196 238,240 C230,268 214,284 198,288 Z"
-            fill={p.main}
+            fill={p.tail}
           />
           <path
             d="M288,158 C304,214 300,262 268,290 C310,266 312,204 296,166 Z"
-            fill={p.shade}
+            fill={p.tailShade}
           />
           <ellipse cx="272" cy="178" rx="20" ry="22" fill={p.belly} />
         </g>
@@ -130,8 +138,8 @@ function Legs({ style, p }: { style: string; p: Palette }) {
         <g>
           {paw(122, 250, 26, 70, 13)}
           {paw(172, 250, 26, 70, 13)}
-          <ellipse cx="135" cy="313" rx="9" ry="5" fill={p.belly} />
-          <ellipse cx="185" cy="313" rx="9" ry="5" fill={p.belly} />
+          <ellipse cx="135" cy="313" rx="9" ry="5" fill={p.paw} />
+          <ellipse cx="185" cy="313" rx="9" ry="5" fill={p.paw} />
         </g>
       );
     case "socks":
@@ -139,8 +147,8 @@ function Legs({ style, p }: { style: string; p: Palette }) {
         <g>
           {paw(116, 268, 34, 48, 16)}
           {paw(170, 268, 34, 48, 16)}
-          <rect x="116" y="294" width="34" height="22" rx="11" fill={p.belly} />
-          <rect x="170" y="294" width="34" height="22" rx="11" fill={p.belly} />
+          <rect x="116" y="294" width="34" height="22" rx="11" fill={p.paw} />
+          <rect x="170" y="294" width="34" height="22" rx="11" fill={p.paw} />
         </g>
       );
     default: // stubby
@@ -148,8 +156,8 @@ function Legs({ style, p }: { style: string; p: Palette }) {
         <g>
           {paw(116, 270, 34, 46, 16)}
           {paw(170, 270, 34, 46, 16)}
-          <ellipse cx="133" cy="309" rx="10" ry="5.5" fill={p.belly} />
-          <ellipse cx="187" cy="309" rx="10" ry="5.5" fill={p.belly} />
+          <ellipse cx="133" cy="309" rx="10" ry="5.5" fill={p.paw} />
+          <ellipse cx="187" cy="309" rx="10" ry="5.5" fill={p.paw} />
         </g>
       );
   }
@@ -163,29 +171,29 @@ function Ears({ style, p }: { style: string; p: Palette }) {
       case "big":
         return (
           <g>
-            <path d="M88,94 L112,8 L154,62 Z" fill={p.main} />
-            <path d="M100,82 L113,30 L140,64 Z" fill={p.shade} />
+            <path d="M88,94 L112,8 L154,62 Z" fill={p.ear} />
+            <path d="M100,82 L113,30 L140,64 Z" fill={p.earShade} />
           </g>
         );
       case "round":
         return (
           <g>
-            <circle cx="114" cy="52" r="27" fill={p.main} />
-            <circle cx="116" cy="55" r="14" fill={p.shade} />
+            <circle cx="114" cy="52" r="27" fill={p.ear} />
+            <circle cx="116" cy="55" r="14" fill={p.earShade} />
           </g>
         );
       case "folded":
         return (
           <g>
-            <path d="M92,86 L122,28 L150,64 Z" fill={p.main} />
-            <path d="M122,28 L146,46 L122,56 Z" fill={p.shade} />
+            <path d="M92,86 L122,28 L150,64 Z" fill={p.ear} />
+            <path d="M122,28 L146,46 L122,56 Z" fill={p.earShade} />
           </g>
         );
       default: // pointy
         return (
           <g>
-            <path d="M92,88 L116,24 L152,64 Z" fill={p.main} />
-            <path d="M103,78 L117,42 L138,64 Z" fill={p.shade} />
+            <path d="M92,88 L116,24 L152,64 Z" fill={p.ear} />
+            <path d="M103,78 L117,42 L138,64 Z" fill={p.earShade} />
           </g>
         );
     }
@@ -400,11 +408,18 @@ export function FoxAvatar({
   className,
 }: FoxAvatarProps) {
   const fur = findFurColor(parts.furColor);
+  const tail = findTailColor(parts);
+  const ear = findEarColor(parts);
   const p: Palette = {
     main: fur.main,
     shade: fur.shade,
     belly: findBellyColor(parts.bellyColor).color,
     eye: findEyeColor(parts.eyeColor).color,
+    tail: tail.main,
+    tailShade: tail.shade,
+    ear: ear.main,
+    earShade: ear.shade,
+    paw: findPawColor(parts),
   };
   const fluffy = parts.fur === "fluffy";
   const pop = animate ? "part-pop" : undefined;
@@ -416,7 +431,7 @@ export function FoxAvatar({
       role="img"
       aria-label={parts.name ? `${parts.name} the fox` : "Your fox"}
     >
-      <g key={`tail-${parts.tail}`} className={pop}>
+      <g key={`tail-${parts.tail}-${parts.tailColor}`} className={pop}>
         <Tail style={parts.tail} p={p} />
       </g>
       <g key={`body-${parts.body}`} className={pop}>
@@ -427,10 +442,10 @@ export function FoxAvatar({
           <ChestFloof p={p} />
         </g>
       )}
-      <g key={`legs-${parts.legs}`} className={pop}>
+      <g key={`legs-${parts.legs}-${parts.pawColor}`} className={pop}>
         <Legs style={parts.legs} p={p} />
       </g>
-      <g key={`ears-${parts.ears}`} className={pop}>
+      <g key={`ears-${parts.ears}-${parts.earColor}`} className={pop}>
         <Ears style={parts.ears} p={p} />
       </g>
       {fluffy && <CheekTufts p={p} />}

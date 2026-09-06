@@ -7,6 +7,9 @@ import {
   findFurColor,
   findBellyColor,
   findEyeColor,
+  findTailColor,
+  findEarColor,
+  findPawColor,
 } from "./parts";
 
 const MODEL_URL = "/models/cartoon_fox.glb";
@@ -29,9 +32,17 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
   const fox = useMemo(() => {
     const clone = scene.clone(true);
     const mats = new Map<string, THREE.MeshStandardMaterial>();
+    // Parts that get their own colour slot take a private copy of the shared
+    // fur material (GLTFLoader may strip the "." from node names).
+    const OWN_MATERIAL: [RegExp, string][] = [
+      [/^Tail\.?[0-3]$/, "tail"],
+      [/^Ear\.?[LR]$/, "ear"],
+      [/^Paw\.?(FL|FR|BL|BR)$/, "paw"],
+    ];
     clone.traverse((o) => {
       if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
-        const name = o.material.name;
+        const own = OWN_MATERIAL.find(([re]) => re.test(o.name));
+        const name = own ? own[1] : o.material.name;
         if (!mats.has(name)) mats.set(name, o.material.clone());
         o.material = mats.get(name)!;
       }
@@ -61,6 +72,9 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
     const fur = findFurColor(parts.furColor);
     fox.mats.get("orange")?.color.set(fur.main);
     fox.mats.get("brown")?.color.set(fur.shade);
+    fox.mats.get("tail")?.color.set(findTailColor(parts).main);
+    fox.mats.get("ear")?.color.set(findEarColor(parts).main);
+    fox.mats.get("paw")?.color.set(findPawColor(parts));
     fox.mats.get("cream")?.color.set(findBellyColor(parts.bellyColor).color);
     const iris = fox.mats.get("iris");
     if (iris) {
@@ -68,7 +82,7 @@ export function FoxModel({ parts }: { parts: FoxParts }) {
       iris.color.set(findEyeColor(parts.eyeColor).color);
       iris.emissive.copy(iris.color).multiplyScalar(0.35);
     }
-  }, [fox, parts.furColor, parts.bellyColor, parts.eyeColor]);
+  }, [fox, parts]);
 
   // Part styles → node transforms/visibility.
   // Mesh positions are baked into the geometry (all node transforms are

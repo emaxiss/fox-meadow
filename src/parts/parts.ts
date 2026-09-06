@@ -76,11 +76,45 @@ export interface FurColor {
 
 export const FUR_COLORS: FurColor[] = [
   { id: "classic", label: "Classic", main: "#F5781C", shade: "#5A3320" },
+  { id: "rust", label: "Rust", main: "#C4511A", shade: "#4A1F0E" },
   { id: "golden", label: "Golden", main: "#F2B441", shade: "#7A4A14" },
+  { id: "sunshine", label: "Sunshine", main: "#FFD23F", shade: "#9A6B00" },
   { id: "cherry", label: "Cherry", main: "#E25A48", shade: "#6E241C" },
+  { id: "coral", label: "Coral", main: "#FF7F66", shade: "#8A2F22" },
+  { id: "rose", label: "Rose", main: "#F27DA8", shade: "#7A2E4E" },
   { id: "berry", label: "Berry", main: "#9D6BD1", shade: "#4A2C6E" },
+  { id: "midnight", label: "Midnight", main: "#3B4A8A", shade: "#1A2247" },
   { id: "ocean", label: "Ocean", main: "#4E9AD6", shade: "#1F4A70" },
+  { id: "mint", label: "Mint", main: "#6FCDA8", shade: "#22664C" },
+  { id: "lime", label: "Lime", main: "#A8D64A", shade: "#4E6E14" },
+  { id: "slate", label: "Slate", main: "#8C93A8", shade: "#3E4457" },
   { id: "arctic", label: "Arctic", main: "#E7E1D6", shade: "#8E8274" },
+];
+
+/** "match" follows the main fur colour; anything else is a FUR_COLORS id. */
+export const MATCH = "match";
+export const ACCENT_COLORS: PartOption[] = [
+  { id: MATCH, label: "Match fur" },
+  ...FUR_COLORS.map((f) => ({ id: f.id, label: f.label })),
+];
+
+export interface PawColor {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export const PAW_COLORS: PawColor[] = [
+  { id: MATCH, label: "Match fur", color: "" },
+  { id: "cocoa", label: "Cocoa", color: "#5A3320" },
+  { id: "ink", label: "Ink", color: "#2A211C" },
+  { id: "snow", label: "Snow", color: "#FFFFFF" },
+  { id: "cream", label: "Cream", color: "#FBE8C8" },
+  { id: "rust", label: "Rust", color: "#C4511A" },
+  { id: "rose", label: "Rose", color: "#F27DA8" },
+  { id: "midnight", label: "Midnight", color: "#1A2247" },
+  { id: "mint", label: "Mint", color: "#22664C" },
+  { id: "sunshine", label: "Sunshine", color: "#FFD23F" },
 ];
 
 export interface BellyColor {
@@ -123,6 +157,9 @@ export interface FoxParts {
   furColor: string;
   bellyColor: string;
   eyeColor: string;
+  tailColor: string;
+  earColor: string;
+  pawColor: string;
   name: string;
 }
 
@@ -142,6 +179,9 @@ export const SLOT_OPTIONS: Record<PartSlot, PartOption[]> = {
   furColor: FUR_COLORS,
   bellyColor: BELLY_COLORS,
   eyeColor: EYE_COLORS,
+  tailColor: ACCENT_COLORS,
+  earColor: ACCENT_COLORS,
+  pawColor: PAW_COLORS,
 };
 
 export const DEFAULT_PARTS: FoxParts = {
@@ -157,6 +197,9 @@ export const DEFAULT_PARTS: FoxParts = {
   furColor: "classic",
   bellyColor: "cream",
   eyeColor: "cocoa",
+  tailColor: MATCH,
+  earColor: MATCH,
+  pawColor: MATCH,
   name: "",
 };
 
@@ -197,6 +240,22 @@ export function findEyeColor(id: string): EyeColor {
   return EYE_COLORS.find((e) => e.id === id) ?? EYE_COLORS[0];
 }
 
+/** Tail fur: its own colour, or the main fur when set to "match". */
+export function findTailColor(parts: Pick<FoxParts, "furColor" | "tailColor">): FurColor {
+  return parts.tailColor === MATCH ? findFurColor(parts.furColor) : findFurColor(parts.tailColor);
+}
+
+/** Ear fur: its own colour, or the main fur when set to "match". */
+export function findEarColor(parts: Pick<FoxParts, "furColor" | "earColor">): FurColor {
+  return parts.earColor === MATCH ? findFurColor(parts.furColor) : findFurColor(parts.earColor);
+}
+
+/** Paw / sock colour: its own colour, or the fur's dark shade when set to "match". */
+export function findPawColor(parts: Pick<FoxParts, "furColor" | "pawColor">): string {
+  if (parts.pawColor === MATCH) return findFurColor(parts.furColor).shade;
+  return (PAW_COLORS.find((c) => c.id === parts.pawColor) ?? PAW_COLORS[1]).color;
+}
+
 /** Builder page modules: shown as tabs, each lists its slots in order. */
 export interface BuilderModule {
   id: string;
@@ -233,6 +292,9 @@ export const MODULES: BuilderModule[] = [
       { slot: "furColor", label: "Fur color" },
       { slot: "bellyColor", label: "Belly color" },
       { slot: "eyeColor", label: "Eye color" },
+      { slot: "tailColor", label: "Tail color" },
+      { slot: "earColor", label: "Ear color" },
+      { slot: "pawColor", label: "Paw color" },
     ],
   },
 ];
