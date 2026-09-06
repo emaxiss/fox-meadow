@@ -69,7 +69,10 @@ describe("generateLevel", () => {
 describe("toWorldMove", () => {
   it("maps the stick relative to the camera yaw", () => {
     expect(toWorldMove(0, 1, 0).dz).toBeCloseTo(1);
-    expect(toWorldMove(1, 0, 0).dx).toBeCloseTo(1);
+    // looking down +z with y up, screen-right is world -x
+    expect(toWorldMove(1, 0, 0).dx).toBeCloseTo(-1);
+    expect(toWorldMove(1, 0, 0).dz).toBeCloseTo(0);
+    expect(toWorldMove(1, 0, Math.PI).dx).toBeCloseTo(1);
     const turned = toWorldMove(0, 1, Math.PI / 2);
     expect(turned.dx).toBeCloseTo(1);
     expect(turned.dz).toBeCloseTo(0);

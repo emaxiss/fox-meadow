@@ -256,11 +256,12 @@ export interface MoveInput {
 export const START_PLAYER: PlayerState = { x: 0, z: 0, heading: 0, speed: 0 };
 
 /** Turn a screen-space stick (x right, y forward) into a world move relative
- *  to a camera whose forward on the ground is (sin yaw, cos yaw). */
+ *  to a camera whose forward on the ground is (sin yaw, cos yaw). Right is
+ *  forward × up = (-cos yaw, sin yaw): looking down +z, screen-right is -x. */
 export function toWorldMove(x: number, y: number, yaw: number): { dx: number; dz: number } {
   const s = Math.sin(yaw);
   const c = Math.cos(yaw);
-  return { dx: x * c + y * s, dz: -x * s + y * c };
+  return { dx: -x * c + y * s, dz: x * s + y * c };
 }
 
 export function stepPlayer(
