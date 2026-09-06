@@ -82,3 +82,15 @@ describe("runner engine", () => {
     expect(short.speed).toBeGreaterThan(initial);
   });
 });
+
+describe("landing timer", () => {
+  it("resets sinceLanding when the fox touches down and counts up on the ground", () => {
+    const rng = () => 0.5;
+    let s = { ...start(), foxY: 1, velocity: -500, sinceLanding: 3 };
+    s = tick(s, 0.05, rng);
+    expect(s.foxY).toBe(0);
+    expect(s.sinceLanding).toBe(0);
+    s = tick(s, 0.05, rng);
+    expect(s.sinceLanding).toBeCloseTo(0.05);
+  });
+});

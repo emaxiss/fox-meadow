@@ -14,7 +14,9 @@ import {
   type RunnerStatus,
 } from "./engine";
 import { foxPose } from "./pose";
-import { findFox, findFur, findScene, type FoxConfig } from "../foxes/foxes";
+import { drawFox } from "./foxSprite";
+import { findScene } from "../foxes/foxes";
+import type { FoxParts } from "../parts/parts";
 
 export const BEST_KEY = "create-your-own-fox:best";
 
@@ -75,16 +77,14 @@ function saveBest(value: number) {
 function drawScene(
   ctx: CanvasRenderingContext2D,
   state: RunnerState,
-  config: FoxConfig,
-  foxImg: HTMLImageElement | null,
+  parts: FoxParts,
   time: number,
   dust: Dust[],
 ) {
-  const scene = findScene(config.sceneId) ?? {
+  const scene = findScene("meadow") ?? {
     sky: ["#BEE3F7", "#E9F6E3"] as [string, string],
     ground: "#8FC96A",
   };
-  const fur = findFur(config.furId);
 
   const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H);
   sky.addColorStop(0, scene.sky[0]);
@@ -140,19 +140,14 @@ function drawScene(
     ctx.fill();
   }
 
-  // the fox: flipped to face the direction of travel, animated with a
-  // procedural gallop (squash/stretch anchored at the feet, hop, tilt)
-  if (foxImg && foxImg.complete && foxImg.naturalWidth > 0) {
-    const pose = foxPose(state, time);
-    const feetY = WORLD_H - GROUND_H - state.foxY - pose.bounce;
-    ctx.save();
-    if (fur && fur.filter !== "none") ctx.filter = fur.filter;
-    ctx.translate(FOX_X + FOX_SIZE / 2, feetY);
-    ctx.rotate(pose.rotation);
-    ctx.scale(-pose.scaleX, pose.scaleY);
-    ctx.drawImage(foxImg, -FOX_SIZE / 2, -FOX_SIZE, FOX_SIZE, FOX_SIZE);
-    ctx.restore();
-  }
+  // the fox: drawn from its parts, posed by the gallop / jump cycle, with
+  // squash-and-stretch anchored at the feet
+  const pose = foxPose(state, time);
+  const feetY = WORLD_H - GROUND_H - state.foxY - pose.bounce + 2;
+  ctx.save();
+  ctx.translate(FOX_X + FOX_SIZE / 2, feetY);
+  drawFox(ctx, parts, pose);
+  ctx.restore();
 
   // score (white halo keeps it readable on every scene)
   ctx.font = "800 26px Figtree, system-ui, sans-serif";
@@ -164,7 +159,7 @@ function drawScene(
   ctx.fillText(`${score(state)} m`, WORLD_W - 20, 40);
 }
 
-export function RunnerGame({ config, onExit }: { config: FoxConfig; onExit: () => void }) {
+export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<RunnerState>(createRunnerState());
   const [status, setStatus] = useState<RunnerStatus>("ready");
@@ -172,16 +167,12 @@ export function RunnerGame({ config, onExit }: { config: FoxConfig; onExit: () =
   const [best, setBest] = useState(loadBest);
   const statusRef = useRef(status);
 
-  const fox = findFox(config.foxId);
-  const foxName = config.name.trim() || fox?.label || "Your fox";
+  const foxName = parts.name.trim() || "Your fox";
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-
-    const img = new Image();
-    if (fox) img.src = fox.src;
 
     let raf = 0;
     let last = performance.now();
@@ -223,12 +214,12 @@ export function RunnerGame({ config, onExit }: { config: FoxConfig; onExit: () =
         setStatus("gameover");
         statusRef.current = "gameover";
       }
-      drawScene(ctx, next, config, img, now / 1000, dust);
+      drawScene(ctx, next, parts, now / 1000, dust);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [config, fox]);
+  }, [parts]);
 
   useEffect(() => {
     statusRef.current = status;

@@ -44,3 +44,36 @@ describe("foxPose", () => {
     expect(pose.rotation).toBeGreaterThan(0);
   });
 });
+
+describe("foxPose limbs", () => {
+  it("front and back legs swing in opposition on the ground", () => {
+    for (let d = 0; d < STRIDE; d += 15) {
+      const pose = foxPose({ ...start(), distance: d }, 0);
+      expect(pose.legs.fl * pose.legs.bl).toBeLessThanOrEqual(0);
+      expect(Math.abs(pose.legs.fl)).toBeLessThanOrEqual(0.8);
+    }
+  });
+
+  it("tucks on takeoff and gathers its feet while falling", () => {
+    const up = foxPose({ ...start(), foxY: 20, velocity: 900 }, 0);
+    const down = foxPose({ ...start(), foxY: 20, velocity: -900 }, 0);
+    expect(up.legs.fl).toBeGreaterThan(down.legs.fl);
+    expect(up.legs.bl).toBeLessThan(0);
+    expect(down.legs.bl).toBeGreaterThan(0);
+    expect(up.tail).toBeGreaterThan(down.tail);
+  });
+
+  it("squashes right after landing and recovers", () => {
+    const landed = foxPose({ ...start(), sinceLanding: 0 }, 0);
+    const later = foxPose({ ...start(), sinceLanding: 1 }, 0);
+    expect(landed.scaleY).toBeLessThan(later.scaleY);
+    expect(landed.scaleX).toBeGreaterThan(later.scaleX);
+    expect(landed.bounce).toBe(0);
+  });
+
+  it("stands still with straight legs when idle", () => {
+    const pose = foxPose(createRunnerState(), 0.3);
+    expect(pose.legs).toEqual({ fl: 0, fr: 0, bl: 0, br: 0 });
+    expect(pose.knees).toEqual({ fl: 0, fr: 0, bl: 0, br: 0 });
+  });
+});

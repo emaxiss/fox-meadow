@@ -86,7 +86,7 @@ function OptionGrid({
   );
 }
 
-export function PartsBuilder() {
+export function PartsBuilder({ onPlay }: { onPlay?: () => void }) {
   const parts = usePartsStore((s) => s.parts);
   const setPart = usePartsStore((s) => s.setPart);
   const setName = usePartsStore((s) => s.setName);
@@ -130,6 +130,18 @@ export function PartsBuilder() {
               <button type="button" className="save-btn" onClick={handleSave}>
                 Save my fox
               </button>
+              {onPlay && (
+                <button
+                  type="button"
+                  className="play-btn"
+                  onClick={() => {
+                    save();
+                    onPlay();
+                  }}
+                >
+                  Play! 🏃
+                </button>
+              )}
               {savedFlash && (
                 <span className="save-flash" role="status">
                   Saved!

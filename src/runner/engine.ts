@@ -35,6 +35,8 @@ export interface RunnerState {
   distance: number;
   obstacles: Obstacle[];
   untilNextSpawn: number;
+  /** Seconds spent on the ground since the last landing (drives the squash). */
+  sinceLanding: number;
 }
 
 export type Rng = () => number;
@@ -48,6 +50,7 @@ export function createRunnerState(): RunnerState {
     distance: 0,
     obstacles: [],
     untilNextSpawn: MIN_GAP,
+    sinceLanding: 1,
   };
 }
 
@@ -89,7 +92,9 @@ export function tick(state: RunnerState, dt: number, rng: Rng): RunnerState {
 
   let velocity = state.velocity - GRAVITY * dt;
   let foxY = state.foxY + state.velocity * dt;
+  let sinceLanding = state.sinceLanding + dt;
   if (foxY <= 0) {
+    if (state.foxY > 0) sinceLanding = 0;
     foxY = 0;
     velocity = 0;
   }
@@ -115,6 +120,7 @@ export function tick(state: RunnerState, dt: number, rng: Rng): RunnerState {
     distance: state.distance + travelled,
     obstacles,
     untilNextSpawn,
+    sinceLanding,
   };
 
   if (collides(next)) return { ...next, status: "gameover" };

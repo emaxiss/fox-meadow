@@ -24,9 +24,15 @@ tablet, and phone.
 
 ### Runner mini-game
 
-Hit **Play!** to take your fox for a run through your chosen scene. Tap, click,
-or press Space/Up to jump over the rocks. The run speeds up over time; distance
-is your score and your best is saved between visits.
+Hit **Play!** to take your fox for a run. Tap, click, or press Space/Up to jump
+over the rocks. The run speeds up over time; distance is your score and your
+best is saved between visits.
+
+The runner fox is drawn on canvas from the same parts config as the builder
+(`src/runner/foxSprite.ts`) and animated by `src/runner/pose.ts`: a rotary
+gallop with four articulated legs, head bob, tail wag and ear lag on the
+ground; a tuck on takeoff and a gather before landing in the air; a squash on
+impact driven by `sinceLanding` in the engine state.
 
 ## Tech Stack
 
