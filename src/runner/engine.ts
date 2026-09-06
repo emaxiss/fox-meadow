@@ -16,8 +16,8 @@ export const JUMP_VELOCITY = 680;
 const START_SPEED = 260;
 const MAX_SPEED = 560;
 const SPEED_ACCEL = 9;
-const MIN_GAP = 320;
-const GAP_VARIANCE = 300;
+const MIN_GAP = 640;
+const GAP_VARIANCE = 420;
 
 export interface Obstacle {
   x: number;
