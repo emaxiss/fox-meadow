@@ -10,6 +10,7 @@ import {
   findTailColor,
   findEarColor,
   findPawColor,
+  describeParts,
   MATCH,
   type PartSlot,
 } from "./parts";
@@ -82,4 +83,14 @@ describe("per-part colours", () => {
     expect(findPawColor(custom)).toBe("#FFFFFF");
     expect(DEFAULT_PARTS.tailColor).toBe(MATCH);
   });
+});
+
+it("describeParts lists every attribute with labels and colour swatches", () => {
+  const d = describeParts({ ...DEFAULT_PARTS, furColor: "ocean", tailColor: "rose" });
+  expect(d.body.map((c) => c.label)).toEqual(["Body", "Head", "Legs", "Tail", "Fur"]);
+  expect(d.face).toHaveLength(4);
+  expect(d.colors.find((c) => c.label === "Fur")).toEqual({ label: "Fur", value: "Ocean", swatch: "#4E9AD6" });
+  expect(d.colors.find((c) => c.label === "Tail")?.value).toBe("Rose");
+  expect(d.colors.find((c) => c.label === "Ears")?.value).toBe("Match (Ocean)");
+  expect(d.colors.every((c) => c.swatch)).toBe(true);
 });

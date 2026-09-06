@@ -405,13 +405,29 @@ function drawScene(
   ctx.fillText(`${score(state)} m`, WORLD_W - 20, 40);
 }
 
-export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => void }) {
+export function RunnerGame({
+  parts,
+  record,
+  onExit,
+  onScore,
+}: {
+  parts: FoxParts;
+  /** This fox's own best run; when given, it replaces the global best. */
+  record?: number;
+  onExit: () => void;
+  onScore?: (score: number) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<RunnerState>(createRunnerState());
   const [status, setStatus] = useState<RunnerStatus>("ready");
   const [finalScore, setFinalScore] = useState(0);
-  const [best, setBest] = useState(loadBest);
+  const [best, setBest] = useState(() => record ?? loadBest());
   const statusRef = useRef(status);
+  const perFox = record !== undefined;
+  const onScoreRef = useRef(onScore);
+  useEffect(() => {
+    onScoreRef.current = onScore;
+  }, [onScore]);
 
   const foxName = parts.name.trim() || "Your fox";
 
@@ -456,9 +472,10 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
         music.stop();
         const s = score(next);
         setFinalScore(s);
+        onScoreRef.current?.(s);
         setBest((b) => {
           const nb = Math.max(b, s);
-          if (nb !== b) saveBest(nb);
+          if (nb !== b && !perFox) saveBest(nb);
           return nb;
         });
         setStatus("gameover");
@@ -472,7 +489,7 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
       cancelAnimationFrame(raf);
       music.stop();
     };
-  }, [parts]);
+  }, [parts, perFox]);
 
   useEffect(() => {
     statusRef.current = status;
@@ -486,6 +503,16 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     setMusic(next);
     if (next && statusRef.current === "running") music.start();
     else music.stop();
+  }
+
+  /** Leaving mid-run still counts the distance toward the fox's record. */
+  function exit() {
+    if (statusRef.current === "running") {
+      const s = score(stateRef.current);
+      onScoreRef.current?.(s);
+      if (!perFox) saveBest(Math.max(best, s));
+    }
+    onExit();
   }
 
   function press() {
@@ -546,7 +573,7 @@ export function RunnerGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
   return (
     <main className="runner">
       <header className="runner-header">
-        <button type="button" className="back-btn" onClick={onExit}>
+        <button type="button" className="back-btn" onClick={exit}>
           ← Back
         </button>
         <h1>{foxName} runs!</h1>

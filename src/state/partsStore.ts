@@ -19,6 +19,8 @@ export interface SavedFox {
   id: string;
   parts: FoxParts;
   savedAt: number;
+  /** Longest run in the runner, in metres. */
+  best: number;
 }
 
 interface PartsState {
@@ -36,6 +38,8 @@ interface PartsState {
   saveDraft: () => void;
   loadFox: (id: string) => void;
   removeFox: (id: string) => void;
+  /** Keep the fox's best run if this score beats it. */
+  recordBest: (id: string, score: number) => void;
   /** Start a fresh fox (defaults, not tied to a saved one). */
   newFox: () => void;
   hydrate: () => void;
@@ -78,6 +82,7 @@ function readSaved(): SavedFox[] {
         id: f.id as string,
         parts: sanitizeParts(f.parts),
         savedAt: typeof f.savedAt === "number" ? f.savedAt : 0,
+        best: typeof f.best === "number" && f.best > 0 ? Math.floor(f.best) : 0,
       }));
   } catch {
     return [];
@@ -102,7 +107,7 @@ export const usePartsStore = create<PartsState>((set, get) => ({
   randomize: () => set((s) => ({ parts: randomParts(s.parts.name) })),
   save: () => {
     const { parts, saved } = get();
-    const entry: SavedFox = { id: newId(), parts: { ...parts }, savedAt: Date.now() };
+    const entry: SavedFox = { id: newId(), parts: { ...parts }, savedAt: Date.now(), best: 0 };
     const next = [entry, ...saved];
     set({ saved: next, currentId: entry.id });
     persist(parts, next, entry.id);
@@ -124,6 +129,14 @@ export const usePartsStore = create<PartsState>((set, get) => ({
     const nextCurrent = currentId === id ? null : currentId;
     set({ saved: next, currentId: nextCurrent });
     persist(parts, next, nextCurrent);
+  },
+  recordBest: (id, score) => {
+    const { saved, parts, currentId } = get();
+    const fox = saved.find((f) => f.id === id);
+    if (!fox || score <= fox.best) return;
+    const next = saved.map((f) => (f.id === id ? { ...f, best: Math.floor(score) } : f));
+    set({ saved: next });
+    persist(parts, next, currentId);
   },
   newFox: () => {
     const parts = { ...DEFAULT_PARTS };

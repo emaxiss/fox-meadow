@@ -109,3 +109,13 @@ it("saveDraft persists the draft without adding to the collection", () => {
   expect(usePartsStore.getState().saved).toHaveLength(0);
   expect(JSON.parse(localStorage.getItem(PARTS_LS_KEY) ?? "{}").name).toBe("Draft");
 });
+
+it("recordBest keeps the highest run per fox", () => {
+  usePartsStore.setState({ parts: { ...DEFAULT_PARTS }, saved: [], currentId: null });
+  const fox = usePartsStore.getState().save();
+  usePartsStore.getState().recordBest(fox.id, 42.7);
+  usePartsStore.getState().recordBest(fox.id, 10);
+  expect(usePartsStore.getState().saved[0].best).toBe(42);
+  usePartsStore.getState().recordBest("nope", 99);
+  expect(usePartsStore.getState().saved[0].best).toBe(42);
+});

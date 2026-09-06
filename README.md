@@ -27,7 +27,9 @@ tablet, and phone.
 **Save my fox** adds the fox to a collection (localStorage, `src/state/partsStore.ts`).
 Every save is a new fox, so editing a loaded one and saving keeps both; **+ New fox**
 starts from defaults. The **My foxes** screen (`src/builder/FoxGallery.tsx`) lists every saved fox
-with Play, Edit and Delete.
+as a wide card: a live 3D view (one shared canvas, a drei `View` per card), every attribute as
+chips with colour swatches, the fox's own best run, and Play / Edit / Delete (with an in-app
+confirm dialog). Best runs are stored per fox and recorded on game over or when leaving mid-run.
 
 ### Runner mini-game
 

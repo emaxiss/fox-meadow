@@ -298,3 +298,47 @@ export const MODULES: BuilderModule[] = [
     ],
   },
 ];
+
+export interface PartChip {
+  label: string;
+  value: string;
+  /** css colour for a swatch dot, when the chip is a colour */
+  swatch?: string;
+}
+
+function optionLabel(slot: PartSlot, id: string): string {
+  return SLOT_OPTIONS[slot].find((o) => o.id === id)?.label ?? id;
+}
+
+/** Human-readable summary of a fox, grouped for the gallery cards. */
+export function describeParts(parts: FoxParts): { body: PartChip[]; face: PartChip[]; colors: PartChip[] } {
+  const chip = (slot: PartSlot, label: string): PartChip => ({ label, value: optionLabel(slot, parts[slot]) });
+  const fur = findFurColor(parts.furColor);
+  const tail = findTailColor(parts);
+  const ear = findEarColor(parts);
+  const pawColor = findPawColor(parts);
+  const accent = (id: string, resolved: FurColor): string =>
+    id === MATCH ? `Match (${resolved.label})` : resolved.label;
+  return {
+    body: [
+      chip("body", "Body"),
+      chip("head", "Head"),
+      chip("legs", "Legs"),
+      chip("tail", "Tail"),
+      chip("fur", "Fur"),
+    ],
+    face: [chip("eyes", "Eyes"), chip("ears", "Ears"), chip("mouth", "Mouth"), chip("nose", "Nose")],
+    colors: [
+      { label: "Fur", value: fur.label, swatch: fur.main },
+      { label: "Belly", value: findBellyColor(parts.bellyColor).label, swatch: findBellyColor(parts.bellyColor).color },
+      { label: "Eyes", value: findEyeColor(parts.eyeColor).label, swatch: findEyeColor(parts.eyeColor).color },
+      { label: "Tail", value: accent(parts.tailColor, tail), swatch: tail.main },
+      { label: "Ears", value: accent(parts.earColor, ear), swatch: ear.main },
+      {
+        label: "Paws",
+        value: parts.pawColor === MATCH ? "Match (shade)" : optionLabel("pawColor", parts.pawColor),
+        swatch: pawColor,
+      },
+    ],
+  };
+}

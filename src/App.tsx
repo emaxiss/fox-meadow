@@ -12,9 +12,21 @@ export default function App() {
   const parts = usePartsStore((s) => s.parts);
   const loadFox = usePartsStore((s) => s.loadFox);
   const newFox = usePartsStore((s) => s.newFox);
+  const currentId = usePartsStore((s) => s.currentId);
+  const current = usePartsStore((s) => s.saved.find((f) => f.id === s.currentId));
+  const recordBest = usePartsStore((s) => s.recordBest);
 
   if (screen === "runner") {
-    return <RunnerGame parts={parts} onExit={() => setScreen("builder")} />;
+    return (
+      <RunnerGame
+        parts={parts}
+        record={current?.best}
+        onScore={(score) => {
+          if (currentId) recordBest(currentId, score);
+        }}
+        onExit={() => setScreen("builder")}
+      />
+    );
   }
   if (screen === "gallery") {
     return (
