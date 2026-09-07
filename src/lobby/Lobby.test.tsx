@@ -4,11 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { Lobby } from "./Lobby";
 import { usePartsStore } from "../state/partsStore";
 import { DEFAULT_PARTS } from "../parts/parts";
+import { LOBBY_MUSIC_KEY, setLobbyMusicOn } from "../runner/sound";
 
 vi.mock("../builder/Stage3D", () => ({ Stage3D: () => <div data-testid="stage" /> }));
 
 beforeEach(() => {
   localStorage.clear();
+  setLobbyMusicOn(true);
   usePartsStore.setState({ parts: { ...DEFAULT_PARTS }, saved: [], currentId: null });
 });
 
@@ -44,6 +46,15 @@ describe("Lobby", () => {
     renderLobby();
     expect(screen.getByText(/best run 240 m/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /my foxes\s*1/i })).toBeInTheDocument();
+  });
+
+  it("has a music toggle that remembers itself", async () => {
+    renderLobby();
+    const btn = screen.getByRole("button", { name: /lobby music off/i });
+    expect(btn).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(btn);
+    expect(screen.getByRole("button", { name: /lobby music on/i })).toHaveAttribute("aria-pressed", "false");
+    expect(localStorage.getItem(LOBBY_MUSIC_KEY)).toBe("0");
   });
 
   it("falls back to a friendly name and status for a fresh fox", () => {

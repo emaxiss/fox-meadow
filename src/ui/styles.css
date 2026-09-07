@@ -1254,7 +1254,16 @@ html, body, #root {
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
 }
+.lobby-music {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.lobby-music:hover { transform: translateY(-50%) scale(1.04); }
+.lobby-music:active { transform: translateY(-50%) scale(0.96); }
 
 .lobby-brand {
   font-family: "Baloo 2", "Figtree", system-ui, sans-serif;

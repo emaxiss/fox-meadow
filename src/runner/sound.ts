@@ -6,6 +6,7 @@
 export const MUSIC_KEY = "create-your-own-fox:music";
 export const MEADOW_MUSIC_KEY = "create-your-own-fox:meadow-music";
 export const SFX_KEY = "create-your-own-fox:sfx";
+export const LOBBY_MUSIC_KEY = "create-your-own-fox:lobby-music";
 
 let ctx: AudioContext | null = null;
 let sfxBus: GainNode | null = null;
@@ -14,6 +15,7 @@ let noiseBuffer: AudioBuffer | null = null;
 let musicOn = loadFlag(MUSIC_KEY, false);
 let meadowMusicOn = loadFlag(MEADOW_MUSIC_KEY, true);
 let sfxOn = loadFlag(SFX_KEY, true);
+let lobbyMusicOn = loadFlag(LOBBY_MUSIC_KEY, true);
 
 function loadFlag(key: string, fallback: boolean): boolean {
   try {
@@ -73,6 +75,15 @@ export function isSfxOn(): boolean {
 export function setSfxOn(value: boolean) {
   sfxOn = value;
   saveFlag(SFX_KEY, value);
+}
+
+/** The lobby's tune: on by default, soft. */
+export function isLobbyMusicOn(): boolean {
+  return lobbyMusicOn;
+}
+export function setLobbyMusicOn(value: boolean) {
+  lobbyMusicOn = value;
+  saveFlag(LOBBY_MUSIC_KEY, value);
 }
 
 /** The meadow's own preference: on by default, it is quiet. */
@@ -195,7 +206,7 @@ export interface Tune {
 const N = {
   C3: 130.81, E3: 164.81, F3: 174.61, G3: 196.0, A3: 220.0,
   C4: 261.63, E4: 329.63, G4: 392.0, A4: 440.0,
-  C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880.0, C6: 1046.5,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.0, C6: 1046.5,
 };
 
 /** The runner's chiptune: bright, fast, drums. */
@@ -255,6 +266,39 @@ export const MEADOW_TUNE: Tune = {
   bassLen: 3.6,
   drums: false,
   level: 0.28,
+};
+
+/** The lobby's welcome: a skipping little tune, warm and unhurried. */
+export const LOBBY_TUNE: Tune = {
+  bpm: 112,
+  lead: [
+    N.G4, 0, N.C5, 0, N.E5, 0, N.G5, 0,
+    N.E5, 0, N.C5, 0, N.D5, 0, 0, 0,
+    N.A4, 0, N.D5, 0, N.F5, 0, N.A5, 0,
+    N.G5, 0, N.E5, 0, N.C5, 0, 0, 0,
+    N.E5, 0, N.G5, 0, N.A5, 0, N.C6, 0,
+    N.A5, 0, N.G5, 0, N.E5, 0, 0, 0,
+    N.D5, 0, N.E5, 0, N.D5, 0, N.C5, 0,
+    N.C5, 0, 0, 0, N.G4, 0, 0, 0,
+  ],
+  bass: [
+    N.C3, 0, 0, 0, N.G3, 0, 0, 0,
+    N.F3, 0, 0, 0, N.G3, 0, 0, 0,
+    N.F3, 0, 0, 0, N.A3, 0, 0, 0,
+    N.C3, 0, 0, 0, N.G3, 0, 0, 0,
+    N.C3, 0, 0, 0, N.E3, 0, 0, 0,
+    N.F3, 0, 0, 0, N.G3, 0, 0, 0,
+    N.F3, 0, 0, 0, N.G3, 0, 0, 0,
+    N.C3, 0, 0, 0, N.C3, 0, 0, 0,
+  ],
+  leadType: "triangle",
+  bassType: "sine",
+  leadGain: 0.05,
+  bassGain: 0.06,
+  leadLen: 1.4,
+  bassLen: 3.2,
+  drums: false,
+  level: 0.32,
 };
 
 let musicTimer: number | null = null;

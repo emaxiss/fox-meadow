@@ -2,10 +2,12 @@ import { useState } from "react";
 import { ConfirmDialog } from "../builder/ConfirmDialog";
 import { usePartsStore } from "../state/partsStore";
 import {
+  isLobbyMusicOn,
   isMeadowMusicOn,
   isMusicOn,
   isSfxOn,
   music,
+  setLobbyMusicOn,
   setMeadowMusicOn,
   setMusicOn,
   setSfxOn,
@@ -52,6 +54,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const [sfx, setSfx] = useState(isSfxOn);
   const [runnerMusic, setRunnerMusic] = useState(isMusicOn);
   const [meadowMusic, setMeadowMusic] = useState(isMeadowMusicOn);
+  const [lobbyMusic, setLobbyMusic] = useState(isLobbyMusicOn);
   const savedCount = usePartsStore((s) => s.saved.length);
   const resetAll = usePartsStore((s) => s.resetAll);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -76,6 +79,16 @@ export function Settings({ onBack }: { onBack: () => void }) {
           onChange={(v) => {
             setSfx(v);
             setSfxOn(v);
+          }}
+        />
+        <Switch
+          id="lobby-music"
+          label="Lobby music"
+          hint="A little welcome tune on the home screen"
+          checked={lobbyMusic}
+          onChange={(v) => {
+            setLobbyMusic(v);
+            setLobbyMusicOn(v);
           }}
         />
         <Switch

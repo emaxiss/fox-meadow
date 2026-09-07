@@ -47,8 +47,8 @@ kit modelled in Blender; the fox trots with a procedural gait.
 
 Your current fox spins in the middle; drag to turn it. **Play** and **Explore**
 start the two games with it, **Customize** opens the avatar maker, **My foxes**
-opens the collection. **Settings** has switches for sound effects, runner music
-and meadow music, plus **Start fresh**, which wipes every saved fox and record
+opens the collection. A soft welcome tune plays here (🎵 toggles it). **Settings**
+has switches for sound effects and each screen's music, plus **Start fresh**, which wipes every saved fox and record
 behind a confirm dialog. There is no exit button on purpose: it is a web page,
 so the browser's own back/close is the exit, and every screen has a Lobby button.
 

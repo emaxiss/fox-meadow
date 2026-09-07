@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Stage3D } from "../builder/Stage3D";
 import { usePartsStore } from "../state/partsStore";
+import { LOBBY_TUNE, ensureAudio, isLobbyMusicOn, music, setLobbyMusicOn } from "../runner/sound";
 
 /**
  * The lobby: the fox you are playing as, and where to take it. Two big game
@@ -22,9 +23,37 @@ export function Lobby({ onPlay, onExplore, onCustomize, onGallery, onSettings }:
   const savedCount = usePartsStore((s) => s.saved.length);
   const current = usePartsStore((s) => s.saved.find((f) => f.id === s.currentId));
 
+  const [musicOn, setMusic] = useState(isLobbyMusicOn);
+
   useEffect(() => {
     hydrate();
   }, [hydrate]);
+
+  // the tune needs a gesture on a cold load; coming back from another screen
+  // usually already has one, so try at once and again on the first tap or key
+  useEffect(() => {
+    const start = () => {
+      ensureAudio();
+      music.start(LOBBY_TUNE, isLobbyMusicOn());
+    };
+    start();
+    window.addEventListener("pointerdown", start);
+    window.addEventListener("keydown", start);
+    return () => {
+      window.removeEventListener("pointerdown", start);
+      window.removeEventListener("keydown", start);
+      music.stop();
+    };
+  }, []);
+
+  function toggleMusic() {
+    ensureAudio();
+    const next = !musicOn;
+    setLobbyMusicOn(next);
+    setMusic(next);
+    if (next) music.start(LOBBY_TUNE, true);
+    else music.stop();
+  }
 
   const name = parts.name.trim() || "Your fox";
   const status = current
@@ -42,6 +71,16 @@ export function Lobby({ onPlay, onExplore, onCustomize, onGallery, onSettings }:
         <span className="lobby-brand">
           <span aria-hidden>🦊</span> Create Your Own Fox
         </span>
+        <button
+          type="button"
+          className={`back-btn mute-btn lobby-music${musicOn ? "" : " off"}`}
+          onClick={toggleMusic}
+          aria-pressed={musicOn}
+          aria-label={musicOn ? "Turn lobby music off" : "Turn lobby music on"}
+          title={musicOn ? "Music on" : "Music off"}
+        >
+          🎵
+        </button>
       </header>
 
       <section className="lobby-hero">
