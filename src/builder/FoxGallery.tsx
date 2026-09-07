@@ -3,7 +3,6 @@ import { Canvas } from "@react-three/fiber";
 import { ContactShadows, OrbitControls, PerspectiveCamera, View } from "@react-three/drei";
 import { usePartsStore, type SavedFox } from "../state/partsStore";
 import { FoxModel } from "../parts/FoxModel";
-import { describeParts, type PartChip } from "../parts/parts";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 interface Props {
@@ -12,23 +11,6 @@ interface Props {
   onExplore: (id: string) => void;
   onNew: () => void;
   onBack: () => void;
-}
-
-function Chips({ title, chips }: { title: string; chips: PartChip[] }) {
-  return (
-    <div className="fox-attr-group">
-      <span className="fox-attr-title">{title}</span>
-      <ul className="fox-chips">
-        {chips.map((c) => (
-          <li key={c.label} className="chip">
-            {c.swatch && <span className="chip-swatch" style={{ background: c.swatch }} aria-hidden />}
-            <span className="chip-label">{c.label}</span>
-            <span className="chip-value">{c.value}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function FoxCard({
@@ -49,11 +31,10 @@ function FoxCard({
   onDelete: () => void;
 }) {
   const name = fox.parts.name.trim() || "Unnamed fox";
-  const d = describeParts(fox.parts);
   return (
-    <li className={`fox-card${current ? " current" : ""}`} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}>
-      <View className="fox-card-view" aria-label={`${name} in 3D, drag to spin`}>
-        <PerspectiveCamera makeDefault position={[0, 1.9, 5.4]} fov={36} />
+    <li className={`gallery-card${current ? " current" : ""}`} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}>
+      <View className="gallery-card-view" aria-label={`${name} in 3D, drag to spin`}>
+        <PerspectiveCamera makeDefault position={[0, 1.6, 6.3]} fov={34} />
         <ambientLight intensity={0.85} />
         <directionalLight position={[3.5, 6, 4]} intensity={1.35} />
         <directionalLight position={[-4, 3, -3]} intensity={0.5} color="#FFD9B0" />
@@ -69,40 +50,36 @@ function FoxCard({
           enableZoom={false}
           minPolarAngle={1.15}
           maxPolarAngle={1.65}
-          target={[0, 0.05, 0]}
+          target={[0, 0, 0]}
         />
       </View>
 
-      <div className="fox-card-body">
-        <h2 className="fox-card-name">{name}</h2>
-        <Chips title="Body" chips={d.body} />
-        <Chips title="Face" chips={d.face} />
-        <Chips title="Colors" chips={d.colors} />
-      </div>
-
-      <div className="fox-card-side">
+      <div className="gallery-card-body">
+        <h2 className="gallery-card-name">{name}</h2>
         <div className="fox-record" aria-label={`Best run ${fox.best} metres`}>
           <span className="fox-record-label">🏆 Best run</span>
           <strong className="fox-record-value">{fox.best} m</strong>
         </div>
-        <button type="button" className="play-btn" onClick={onPlay}>
-          Play 🏃
-        </button>
-        <button type="button" className="explore-btn" onClick={onExplore}>
-          Explore 🌳
-        </button>
-        <button type="button" className="surprise-btn" onClick={onEdit}>
-          Edit
-        </button>
-        <button type="button" className="gallery-delete" onClick={onDelete}>
-          Delete
-        </button>
+        <div className="gallery-card-actions">
+          <button type="button" className="play-btn" onClick={onPlay}>
+            Play 🏃
+          </button>
+          <button type="button" className="explore-btn" onClick={onExplore}>
+            Explore 🌳
+          </button>
+          <button type="button" className="surprise-btn" onClick={onEdit}>
+            Edit
+          </button>
+          <button type="button" className="gallery-delete" onClick={onDelete}>
+            Delete
+          </button>
+        </div>
       </div>
     </li>
   );
 }
 
-/** Every saved fox as a wide card with a live 3D view, its attributes and its record. */
+/** Every saved fox as a wide card with a live 3D view, its record and its actions. */
 export function FoxGallery({ onEdit, onPlay, onExplore, onNew, onBack }: Props) {
   const saved = usePartsStore((s) => s.saved);
   const currentId = usePartsStore((s) => s.currentId);

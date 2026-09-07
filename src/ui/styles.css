@@ -774,19 +774,19 @@ html, body, #root {
   gap: 22px;
 }
 
-.fox-card {
+.gallery-card {
   background: var(--bg-card);
   border-radius: 26px;
   box-shadow: var(--shadow-card);
   border: 3px solid transparent;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 190px;
-  gap: 22px;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 26px;
   padding: 18px;
-  align-items: stretch;
+  align-items: center;
   animation: gallery-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.fox-card.current {
+.gallery-card.current {
   border-color: var(--accent-soft);
 }
 @keyframes gallery-in {
@@ -800,12 +800,13 @@ html, body, #root {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fox-card {
+  .gallery-card {
     animation: none;
   }
 }
 
-.fox-card-view {
+.gallery-card-view {
+  width: 100%;
   aspect-ratio: 1 / 1;
   border-radius: 20px;
   background:
@@ -816,19 +817,21 @@ html, body, #root {
   cursor: grab;
   touch-action: none;
 }
-.fox-card-view:active {
+.gallery-card-view:active {
   cursor: grabbing;
 }
 
-.fox-card-body {
+.gallery-card-body {
   display: grid;
-  gap: 12px;
-  align-content: start;
+  gap: 14px;
+  align-content: center;
+  justify-items: start;
   min-width: 0;
 }
-.fox-card-name {
+.gallery-card-name {
   margin: 0;
-  font-size: 26px;
+  max-width: 100%;
+  font-size: 28px;
   font-weight: 800;
   letter-spacing: -0.03em;
   overflow: hidden;
@@ -836,64 +839,14 @@ html, body, #root {
   white-space: nowrap;
 }
 
-.fox-attr-group {
-  display: grid;
-  gap: 6px;
-}
-.fox-attr-title {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-.fox-chips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px 5px 8px;
-  border-radius: 999px;
-  background: #FFF6EA;
-  border: 1px solid #F3E1C8;
-  font-size: 13px;
-  line-height: 1;
-}
-.chip-swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 1px solid rgba(58, 39, 24, 0.18);
-  flex: none;
-}
-.chip-label {
-  color: var(--ink-soft);
-  font-weight: 600;
-}
-.chip-value {
-  font-weight: 800;
-}
-
-.fox-card-side {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-}
 .fox-record {
   display: grid;
   gap: 2px;
-  padding: 12px 14px;
+  min-width: 160px;
+  padding: 12px 16px;
   border-radius: 16px;
   background: linear-gradient(135deg, #FFF1D6, #FFE1B8);
   border: 1px solid #F3D9B0;
-  margin-bottom: 4px;
 }
 .fox-record-label {
   font-size: 12px;
@@ -908,11 +861,19 @@ html, body, #root {
   line-height: 1;
   color: var(--accent);
 }
-.fox-card-side .play-btn,
-.fox-card-side .surprise-btn {
-  padding: 12px 10px;
+.gallery-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.gallery-card-actions .play-btn,
+.gallery-card-actions .explore-btn,
+.gallery-card-actions .surprise-btn,
+.gallery-card-actions .gallery-delete {
+  padding: 12px 20px;
   font-size: 15px;
-  width: 100%;
+  line-height: 1.2;
 }
 
 .gallery-delete {
@@ -931,19 +892,20 @@ html, body, #root {
 .gallery-delete:active { transform: scale(0.97); }
 
 @media (max-width: 860px) {
-  .fox-card {
+  .gallery-card {
     grid-template-columns: 1fr;
   }
-  .fox-card-view {
-    max-width: 320px;
+  .gallery-card-view {
+    max-width: 280px;
     margin: 0 auto;
     width: 100%;
   }
-  .fox-card-side {
-    grid-template-columns: 1fr 1fr;
+  .gallery-card-body {
+    justify-items: center;
+    text-align: center;
   }
-  .fox-record {
-    grid-column: 1 / -1;
+  .gallery-card-actions {
+    justify-content: center;
   }
 }
 
@@ -1226,12 +1188,6 @@ html, body, #root {
 .explore-btn:hover { transform: translateY(-1px) scale(1.02); }
 .explore-btn:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(31, 110, 67, 0.35); }
 .explore-btn:active { transform: translateY(0) scale(0.98); }
-
-.fox-card-side .explore-btn {
-  padding: 12px 10px;
-  font-size: 15px;
-  width: 100%;
-}
 
 @media (max-width: 640px) {
   .meadow-frame {

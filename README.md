@@ -18,7 +18,7 @@ The Face tab glides the camera into a head-only close-up for detail work.
 
 **A collection.** Every save adds a new fox rather than overwriting the last, so
 editing one and saving keeps both. The **My foxes** screen lists them as wide
-cards — live 3D, every attribute as a chip, and that fox's own best run.
+cards — live 3D, that fox's own best run, and Play / Explore / Edit / Delete.
 
 **A runner.** Your fox, animated with a proper articulated gallop, jumping over
 rocks, stumps, bushes, logs, dug holes and sleeping dogs across four scenes.
