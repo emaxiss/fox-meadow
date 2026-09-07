@@ -1,5 +1,7 @@
 // Tiny synthesized sounds so the meadow has feedback without any asset files.
 
+import { isSfxOn } from "../runner/sound";
+
 let ctx: AudioContext | null = null;
 
 function context(): AudioContext | null {
@@ -29,6 +31,7 @@ function note(freq: number, at: number, dur: number, gain = 0.12, type: Oscillat
 
 /** Rising two-tone pickup blip; pitch climbs with the running tally. */
 export function playPickup(count: number) {
+  if (!isSfxOn()) return;
   const c = context();
   if (!c) return;
   const base = 660 * Math.pow(2, Math.min(count, 12) / 24);
@@ -37,6 +40,7 @@ export function playPickup(count: number) {
 }
 
 export function playFanfare() {
+  if (!isSfxOn()) return;
   const c = context();
   if (!c) return;
   const t = c.currentTime;

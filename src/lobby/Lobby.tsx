@@ -1,0 +1,100 @@
+import { useEffect } from "react";
+import { Stage3D } from "../builder/Stage3D";
+import { usePartsStore } from "../state/partsStore";
+
+/**
+ * The lobby: the fox you are playing as, and where to take it. Two big game
+ * tiles (runner, meadow) and three smaller ones (customise, collection,
+ * settings). Everything else in the app comes back here.
+ */
+
+interface Props {
+  onPlay: () => void;
+  onExplore: () => void;
+  onCustomize: () => void;
+  onGallery: () => void;
+  onSettings: () => void;
+}
+
+export function Lobby({ onPlay, onExplore, onCustomize, onGallery, onSettings }: Props) {
+  const parts = usePartsStore((s) => s.parts);
+  const hydrate = usePartsStore((s) => s.hydrate);
+  const savedCount = usePartsStore((s) => s.saved.length);
+  const current = usePartsStore((s) => s.saved.find((f) => f.id === s.currentId));
+
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  const name = parts.name.trim() || "Your fox";
+  const status = current
+    ? current.best > 0
+      ? `Best run ${current.best} m`
+      : "Saved · no runs yet"
+    : savedCount > 0
+      ? "Draft fox · not saved"
+      : "Your first fox";
+
+  return (
+    <main className="lobby">
+      <header className="lobby-top">
+        <span className="lobby-brand">
+          <span aria-hidden>🦊</span> Create Your Own Fox
+        </span>
+      </header>
+
+      <section className="lobby-hero">
+        <div className="lobby-fox">
+          <div className="lobby-stage" aria-label={`${name} in 3D, drag to spin`}>
+            <Stage3D parts={parts} />
+          </div>
+          <div className="lobby-fox-meta">
+            <h1 className="lobby-fox-name">{name}</h1>
+            <p className="lobby-fox-status">{status}</p>
+          </div>
+        </div>
+
+        <nav className="lobby-tiles" aria-label="Main menu">
+          <button type="button" className="tile tile-play" onClick={onPlay} style={{ animationDelay: "60ms" }}>
+            <span className="tile-icon" aria-hidden>
+              🏃
+            </span>
+            <span className="tile-text">
+              <span className="tile-title">Play</span>
+              <span className="tile-sub">Run, jump the rocks, outpace the dogs</span>
+            </span>
+          </button>
+          <button type="button" className="tile tile-explore" onClick={onExplore} style={{ animationDelay: "120ms" }}>
+            <span className="tile-icon" aria-hidden>
+              🌳
+            </span>
+            <span className="tile-text">
+              <span className="tile-title">Explore</span>
+              <span className="tile-sub">Wander the meadow, find every acorn</span>
+            </span>
+          </button>
+          <button type="button" className="tile tile-small tile-customize" onClick={onCustomize} style={{ animationDelay: "180ms" }}>
+            <span className="tile-icon" aria-hidden>
+              🎨
+            </span>
+            <span className="tile-title">Customize</span>
+          </button>
+          <button type="button" className="tile tile-small tile-foxes" onClick={onGallery} style={{ animationDelay: "230ms" }}>
+            <span className="tile-icon" aria-hidden>
+              🦊
+            </span>
+            <span className="tile-title">
+              My foxes{savedCount > 0 && <span className="tile-count">{savedCount}</span>}
+            </span>
+          </button>
+          <button type="button" className="tile tile-small tile-settings" onClick={onSettings} style={{ animationDelay: "280ms" }}>
+            <span className="tile-icon" aria-hidden>
+              ⚙️
+            </span>
+            <span className="tile-title">Settings</span>
+          </button>
+        </nav>
+      </section>
+    </main>
+  );
+}

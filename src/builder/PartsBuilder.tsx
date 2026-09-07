@@ -108,10 +108,12 @@ export function PartsBuilder({
   onPlay,
   onExplore,
   onGallery,
+  onHome,
 }: {
   onPlay?: () => void;
   onExplore?: () => void;
   onGallery?: () => void;
+  onHome?: () => void;
 }) {
   const parts = usePartsStore((s) => s.parts);
   const setPart = usePartsStore((s) => s.setPart);
@@ -140,6 +142,11 @@ export function PartsBuilder({
   return (
     <main className="pbuilder">
       <header className="builder-header">
+        {onHome && (
+          <button type="button" className="back-btn home-link" onClick={onHome}>
+            ← Lobby
+          </button>
+        )}
         <h1>Create Your Own Fox</h1>
         <p className="builder-sub">Pick the parts. Make it yours.</p>
         {onGallery && (

@@ -11,6 +11,11 @@ tablet and phone.
 
 ## What's in it
 
+**A lobby.** The app opens on your fox and five ways to go: **Play**, **Explore**,
+**Customize**, **My foxes** and **Settings**. Every other screen comes back here.
+
+![The lobby](docs/images/lobby.png)
+
 **An avatar maker.** A real 3D fox you can orbit, driven by a parts catalogue:
 body, head, legs and tail shapes; eight eye styles; four mouth shapes; blush
 shapes; 14 fur colours with separate palettes for tail, ears, paws and blush.
@@ -34,6 +39,15 @@ kit modelled in Blender; the fox trots with a procedural gait.
 ![Exploring the meadow](docs/images/meadow.png)
 
 ## How to play
+
+### Lobby
+
+Your current fox spins in the middle; drag to turn it. **Play** and **Explore**
+start the two games with it, **Customize** opens the avatar maker, **My foxes**
+opens the collection. **Settings** has switches for sound effects, runner music
+and meadow music, plus **Start fresh**, which wipes every saved fox and record
+behind a confirm dialog. There is no exit button on purpose: it is a web page,
+so the browser's own back/close is the exit, and every screen has a Lobby button.
 
 ### Avatar maker
 
@@ -121,13 +135,16 @@ Open the printed local URL.
 - **Canvas 2D** — the runner, drawn procedurally
 - **WebAudio** — all music and effects, synthesised
 - **localStorage** — persistence, sanitised on read
-- **Vitest + Testing Library** — 118 tests
+- **Vitest + Testing Library** — 130 tests
 
 ## Project structure
 
 ```
 src/
-  App.tsx                    # switches between Builder, Gallery and RunnerGame
+  App.tsx                    # screen switch: lobby, builder, gallery, runner, meadow, settings
+  lobby/
+    Lobby.tsx                # home: the fox in 3D and the five destinations
+    Settings.tsx             # sound switches, start fresh, about
   builder/
     PartsBuilder.tsx         # the avatar maker: tabs, controls, save, play
     Stage3D.tsx              # the 3D stage; camera rig for full/head framing
@@ -142,7 +159,7 @@ src/
     pose.ts                  # gallop / jump / landing pose solver
     foxSprite.ts             # draws the fox on canvas from the parts config
     scenes.ts                # the four run scenes
-    sound.ts                 # synthesised effects and music, separate buses
+    sound.ts                 # synthesised effects and music, separate buses, remembered switches
     RunnerGame.tsx           # canvas rendering, input, HUD
   state/
     partsStore.ts            # current fox + saved collection + best runs

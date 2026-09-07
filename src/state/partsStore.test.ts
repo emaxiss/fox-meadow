@@ -119,3 +119,17 @@ it("recordBest keeps the highest run per fox", () => {
   usePartsStore.getState().recordBest("nope", 99);
   expect(usePartsStore.getState().saved[0].best).toBe(42);
 });
+
+it("resetAll wipes the collection, the record and the draft, and persists that", () => {
+  usePartsStore.getState().setName("Pixel");
+  const fox = usePartsStore.getState().save();
+  usePartsStore.getState().recordBest(fox.id, 120);
+  usePartsStore.getState().resetAll();
+  expect(usePartsStore.getState().saved).toEqual([]);
+  expect(usePartsStore.getState().currentId).toBeNull();
+  expect(usePartsStore.getState().parts).toEqual(DEFAULT_PARTS);
+  usePartsStore.setState({ saved: [{ ...fox }], currentId: fox.id });
+  usePartsStore.getState().hydrate();
+  expect(usePartsStore.getState().saved).toEqual([]);
+  expect(usePartsStore.getState().parts.name).toBe("");
+});

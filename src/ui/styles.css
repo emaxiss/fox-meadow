@@ -1208,3 +1208,287 @@ html, body, #root {
     transition: none;
   }
 }
+
+/* ---- Lobby ---- */
+
+.lobby {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+  display: grid;
+  gap: 22px;
+}
+
+.lobby-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lobby-brand {
+  font-family: "Baloo 2", "Figtree", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  color: var(--ink-soft);
+}
+
+.lobby-hero {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: stretch;
+}
+
+.lobby-fox {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  animation: lobby-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lobby-stage {
+  aspect-ratio: 1 / 1;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 30% 20%, #FFFDF8 0%, #FDF3E3 70%),
+    var(--bg-card);
+  border: 3px solid #F3E1C8;
+  box-shadow:
+    inset 0 -8px 0 rgba(78, 39, 6, 0.06),
+    var(--shadow-card-hover);
+  overflow: hidden;
+  cursor: grab;
+}
+.lobby-stage:active { cursor: grabbing; }
+
+.lobby-fox-meta {
+  text-align: center;
+  display: grid;
+  gap: 2px;
+}
+.lobby-fox-name {
+  margin: 0;
+  font-family: "Baloo 2", "Figtree", system-ui, sans-serif;
+  font-size: clamp(28px, 4vw, 38px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lobby-fox-status {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.lobby-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: auto;
+  gap: 16px;
+  align-content: start;
+}
+
+.tile {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  border-radius: 24px;
+  padding: 22px 24px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 132px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  animation: lobby-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 200ms ease;
+}
+.tile::after {
+  /* soft highlight in the top corner gives the slab some depth */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.55), transparent 55%);
+  pointer-events: none;
+  z-index: -1;
+}
+.tile:hover { transform: translateY(-3px) scale(1.015); box-shadow: var(--shadow-card-hover); }
+.tile:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--ring), var(--shadow-card-hover); }
+.tile:active { transform: translateY(0) scale(0.985); }
+
+.tile-play,
+.tile-explore {
+  grid-column: span 3;
+  min-height: 150px;
+  color: white;
+}
+.tile-play {
+  background: linear-gradient(135deg, #34B26C, #1F8A4E);
+  box-shadow: 0 14px 30px -14px rgba(31, 138, 78, 0.75);
+}
+.tile-explore {
+  background: linear-gradient(135deg, #2E8A56, #1B5E3A);
+  box-shadow: 0 14px 30px -14px rgba(27, 94, 58, 0.75);
+}
+.tile-play:hover,
+.tile-explore:hover {
+  box-shadow: 0 20px 36px -16px rgba(27, 94, 58, 0.8);
+}
+
+.tile-small {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 120px;
+  padding: 18px 20px;
+}
+.tile-customize { background: linear-gradient(135deg, #FFE7CC, #FCD7B6); }
+.tile-foxes { background: linear-gradient(135deg, #FFF6EA, #FFE9D2); }
+.tile-settings { background: linear-gradient(135deg, #F6F1EA, #ECE4D8); }
+
+.tile-icon {
+  font-size: 44px;
+  line-height: 1;
+  flex: none;
+  filter: drop-shadow(0 4px 6px rgba(58, 39, 24, 0.18));
+}
+.tile-small .tile-icon { font-size: 34px; }
+
+.tile-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.tile-title {
+  font-family: "Baloo 2", "Figtree", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tile-small .tile-title { font-size: 20px; }
+.tile-sub {
+  font-weight: 600;
+  font-size: 15px;
+  opacity: 0.9;
+}
+.tile-count {
+  font-family: "Figtree", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+}
+
+@keyframes lobby-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 860px) {
+  .lobby-hero { grid-template-columns: 1fr; }
+  .lobby-fox { max-width: 380px; margin: 0 auto; width: 100%; }
+  .tile-small { min-height: 104px; }
+}
+@media (max-width: 560px) {
+  .lobby-tiles { grid-template-columns: 1fr 1fr; }
+  .tile-play, .tile-explore { grid-column: span 2; min-height: 120px; }
+  .tile-settings { grid-column: span 2; flex-direction: row; align-items: center; min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lobby-fox, .tile { animation: none; transition: none; }
+}
+
+/* ---- Settings ---- */
+
+.settings {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+  display: grid;
+  gap: 18px;
+}
+.runner-header-spacer { width: 96px; }
+
+.settings-group {
+  background: var(--bg-card);
+  border-radius: 24px;
+  box-shadow: var(--shadow-card);
+  padding: 8px 22px 10px;
+}
+.settings-group h2 {
+  margin: 12px 0 4px;
+  font-family: "Baloo 2", "Figtree", system-ui, sans-serif;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.settings-about .setting-hint { padding-bottom: 8px; }
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 0;
+  border-top: 1px solid #F0E6D8;
+}
+.settings-group h2 + .setting-row { border-top: 0; }
+.setting-text { display: grid; gap: 2px; min-width: 0; }
+.setting-label { font-weight: 800; font-size: 16px; }
+.setting-hint { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.5; }
+
+.switch {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  flex: none;
+  width: 54px;
+  height: 32px;
+  border-radius: 999px;
+  background: #E3D9C9;
+  position: relative;
+  cursor: pointer;
+  transition: background-color 160ms ease-out;
+}
+.switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 2px 6px rgba(58, 39, 24, 0.25);
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.switch.on { background: #2C9D5F; }
+.switch.on .switch-knob { transform: translateX(22px); }
+.switch:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--ring); }
+.gallery-delete:disabled { opacity: 0.45; cursor: default; transform: none; }
+
+.home-link {
+  position: absolute;
+  left: 0;
+  top: 4px;
+}
+@media (max-width: 720px) {
+  .home-link { position: static; margin: 0 auto 8px; display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch, .switch-knob { transition: none; }
+}

@@ -42,6 +42,8 @@ interface PartsState {
   recordBest: (id: string, score: number) => void;
   /** Start a fresh fox (defaults, not tied to a saved one). */
   newFox: () => void;
+  /** Wipe the collection, records and draft: back to the very first fox. */
+  resetAll: () => void;
   hydrate: () => void;
 }
 
@@ -143,6 +145,11 @@ export const usePartsStore = create<PartsState>((set, get) => ({
     set({ parts, currentId: null });
     write(PARTS_LS_KEY, JSON.stringify(parts));
     write(CURRENT_LS_KEY, null);
+  },
+  resetAll: () => {
+    const parts = { ...DEFAULT_PARTS };
+    set({ parts, saved: [], currentId: null });
+    persist(parts, [], null);
   },
   hydrate: () => {
     const saved = readSaved();

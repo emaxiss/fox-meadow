@@ -5,6 +5,7 @@
 
 export const MUSIC_KEY = "create-your-own-fox:music";
 export const MEADOW_MUSIC_KEY = "create-your-own-fox:meadow-music";
+export const SFX_KEY = "create-your-own-fox:sfx";
 
 let ctx: AudioContext | null = null;
 let sfxBus: GainNode | null = null;
@@ -12,6 +13,7 @@ let musicBus: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 let musicOn = loadFlag(MUSIC_KEY, false);
 let meadowMusicOn = loadFlag(MEADOW_MUSIC_KEY, true);
+let sfxOn = loadFlag(SFX_KEY, true);
 
 function loadFlag(key: string, fallback: boolean): boolean {
   try {
@@ -62,6 +64,15 @@ export function isMusicOn(): boolean {
 export function setMusicOn(value: boolean) {
   musicOn = value;
   saveFlag(MUSIC_KEY, value);
+}
+
+/** Sound effects (footsteps, jumps, barks, pickups) in both games. */
+export function isSfxOn(): boolean {
+  return sfxOn;
+}
+export function setSfxOn(value: boolean) {
+  sfxOn = value;
+  saveFlag(SFX_KEY, value);
 }
 
 /** The meadow's own preference: on by default, it is quiet. */
@@ -124,28 +135,28 @@ export const sfx = {
   /** Soft paw pat on each footfall. */
   /** Very quiet, low paw pat on each footfall. */
   step() {
-    if (!ctx) return;
+    if (!ctx || !sfxOn) return;
     const t = ctx.currentTime;
     noise(t, 0.045, 0.028, 500);
     tone(95 + Math.random() * 20, t, 0.06, 0.02, "sine", 60);
   },
   /** Springy rising boing. */
   jump() {
-    if (!ctx) return;
+    if (!ctx || !sfxOn) return;
     const t = ctx.currentTime;
     tone(320, t, 0.22, 0.09, "triangle", 760);
     tone(640, t + 0.02, 0.18, 0.04, "square", 1280);
   },
   /** Landing thud with a little dust. */
   land() {
-    if (!ctx) return;
+    if (!ctx || !sfxOn) return;
     const t = ctx.currentTime;
     tone(150, t, 0.14, 0.12, "sine", 55);
     noise(t, 0.12, 0.12, 700);
   },
   /** A small dog's yap: two quick bursts. */
   bark() {
-    if (!ctx) return;
+    if (!ctx || !sfxOn) return;
     const t = ctx.currentTime;
     for (const at of [t, t + 0.14]) {
       noise(at, 0.08, 0.1, 1400, "bandpass");
@@ -154,7 +165,7 @@ export const sfx = {
   },
   /** Bonk into a rock: a falling wah. */
   hit() {
-    if (!ctx) return;
+    if (!ctx || !sfxOn) return;
     const t = ctx.currentTime;
     noise(t, 0.2, 0.18, 1200, "bandpass");
     tone(440, t, 0.22, 0.1, "square", 220);

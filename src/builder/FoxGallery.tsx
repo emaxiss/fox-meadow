@@ -91,7 +91,7 @@ export function FoxGallery({ onEdit, onPlay, onExplore, onNew, onBack }: Props) 
     <main className="gallery" ref={root}>
       <header className="runner-header">
         <button type="button" className="back-btn" onClick={onBack}>
-          ← Builder
+          ← Lobby
         </button>
         <h1>My foxes</h1>
         <button type="button" className="save-btn" onClick={onNew}>

@@ -172,6 +172,21 @@ hidden off it, reach the oak, see your time. Keyboard or a drag-anywhere touch
 stick. The camera follows from behind, eases round as you turn, and pulls in
 when a crown would otherwise swallow it.
 
+**Jumping, then platforms.** A jump arrived first (Space or tap, a leap pose
+in the air, pitch on the arc), then rocks became things to land on and bushes
+things to hop. The landing check exposed a real floating-point bug: an arc can
+end at `y ≈ 1e-16`, grounded but never zeroed. One epsilon later, 123 tests.
+
+**A quiet lullaby.** The runner's music engine became tune-driven, and the
+meadow got its own slow pentatonic loop at less than half the level, with a
+separate remembered switch.
+
+**A lobby.** With two games, the builder was no longer the natural front door.
+The app now opens on the fox itself with five tiles: Play, Explore, Customize,
+My foxes, Settings. Settings collected the sound switches that had been living
+inside each game and added "Start fresh". The gallery lost its attribute chips
+along the way, once it was clear nobody read them.
+
 **What was deferred from the concept:** the brook and bridge (pure scenery, not
 in the generator), 3D option thumbnails, and a 3D side-view runner.
 
