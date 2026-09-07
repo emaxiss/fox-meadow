@@ -13,6 +13,9 @@ import {
   findBlushColor,
 } from "./parts";
 
+import { blushGeometry, faceLine, faceSurface, noseGeometry } from "./faceGeometry";
+import { bodyPoint, deformMesh, fitBody, headOffset } from "./bodyFit";
+import { bendPart, preparePose } from "./poseFit";
 import { attachAccessories } from "./accessories3D";
 
 const MODEL_URL = "/models/cartoon_fox.glb";
@@ -146,7 +149,7 @@ function buildMouth(style: string, c: THREE.Vector3, w: number, top: number): Mo
     hole.scale(openW, openH * 0.7, openH);
     hole.translate(c.x, y + 0.008, top - openH * 0.85);
     const rim = new THREE.TorusGeometry(1, 0.075, 8, 40);
-    rim.scale(openW, openH, 1);
+    rim.scale(openW, openH, Math.min(openW, openH));
     rim.rotateX(Math.PI / 2);
     rim.translate(c.x, y - 0.001, top - openH * 0.85);
     let tongue: THREE.BufferGeometry | null = null;
@@ -158,6 +161,22 @@ function buildMouth(style: string, c: THREE.Vector3, w: number, top: number): Mo
       tongue = t;
     }
     return { line: rim, hole, tongue };
+  }
+
+  if (style === "frown") {
+    // grumpy: the smile turned over, corners pulled down, nothing above the nose
+    const line = curveTube(
+      [
+        at(-w * 1.0, -w * 0.46, 0.028),
+        at(-w * 0.58, -w * 0.2, 0.007),
+        at(0, -w * 0.06, 0),
+        at(w * 0.58, -w * 0.2, 0.007),
+        at(w * 1.0, -w * 0.46, 0.028),
+      ],
+      r,
+    );
+    const stem = curveTube([at(0, w * 0.34, 0.002), at(0, -w * 0.04, 0)], r * 0.8);
+    return { line: mergeGeometries([line, stem]), hole: null, tongue: null };
   }
 
   // smile: a wide curve dipping in the middle, with a short philtrum above it
@@ -202,39 +221,6 @@ function mergeGeometries(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /**
- * Blush shapes. The authored patch is a round disc conformed to the cheek; a
- * shape maps each vertex's position within that disc (`u` across, `v` up, both
- * -1..1 at the rim) to a new one, so the result still hugs the face.
- * Returning null drops the vertex outside the shape (it collapses to the rim).
- */
-type BlushMap = (u: number, v: number) => [number, number] | null;
-const BLUSH_SHAPES: Record<string, BlushMap> = {
-  round: (u, v) => [u, v],
-  oval: (u, v) => [u * 0.68, v * 1.25],
-  wide: (u, v) => [u * 1.3, v * 0.6],
-  heart: (u, v) => {
-    // squeeze the disc into a heart: wide lobes on top, a point at the bottom
-    const r = Math.hypot(u, v);
-    const a = Math.atan2(v, u);
-    const heart = 0.62 * (1 + 0.34 * Math.sin(a) - 0.42 * Math.cos(2 * a));
-    return [Math.cos(a) * r * heart * 1.5, Math.sin(a) * r * heart * 1.5 + r * 0.12];
-  },
-  star: (u, v) => {
-    const r = Math.hypot(u, v);
-    const a = Math.atan2(v, u);
-    // five points: the radius pulses with the angle
-    const star = 0.62 + 0.38 * Math.cos(5 * (a - Math.PI / 2));
-    return [Math.cos(a) * r * star * 1.35, Math.sin(a) * r * star * 1.35];
-  },
-  stripes: (u, v) => {
-    // three slanted bars, like a cartoon cheek flush
-    const band = (v - u * 0.5 + 1) * 1.5; // 0..3 across the patch
-    const inBar = band % 1 < 0.58;
-    return inBar ? [u * 1.15, v * 1.15] : null;
-  },
-};
-
-/**
  * Locomotion driven from outside (the meadow): legs swing from the hip by
  * `stride` × sin(phase) in diagonal pairs, the body rides `bob` (model units)
  * and the tail wags by `wag` radians. Written every frame by the world sim.
@@ -248,26 +234,7 @@ export interface FoxMotion {
   air: number;
 }
 
-interface Rest {
-  p: THREE.Vector3;
-  s: THREE.Vector3;
-  pivot: THREE.Vector3;
-}
 const LEGS = ["FL", "FR", "BL", "BR"] as const;
-const swingE = new THREE.Euler();
-const swingP = new THREE.Vector3();
-const swingR = new THREE.Vector3();
-/** Rotate a baked-geometry mesh about its recorded pivot, on top of the rest
- *  transform the style pass computed. */
-function swing(node: THREE.Object3D | undefined, rx: number, rz: number) {
-  const rest = node?.userData.rest as Rest | undefined;
-  if (!node || !rest) return;
-  swingE.set(rx, 0, rz);
-  swingP.copy(rest.pivot).multiply(rest.s);
-  swingR.copy(swingP).applyEuler(swingE);
-  node.rotation.copy(swingE);
-  node.position.copy(rest.p).add(swingP).sub(swingR);
-}
 
 export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObject<FoxMotion | null> }) {
   const { scene } = useGLTF(MODEL_URL);
@@ -279,12 +246,14 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
     // Parts that get their own colour slot take a private copy of the shared
     // fur material (GLTFLoader may strip the "." from node names).
     const OWN_MATERIAL: [RegExp, string][] = [
-      [/^Tail\.?[0-3]$/, "tail"],
-      [/^Ear\.?[LR]$/, "ear"],
+      [/^(Tail\.?[0-3]|TailPuff)$/, "tail"],
+      [/^Ear(Round)?\.?[LR]$/, "ear"],
+      [/^EarTip\.?[LR]$/, "earTip"],
       [/^Paw\.?(FL|FR|BL|BR)$/, "paw"],
     ];
     clone.traverse((o) => {
       if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
+        o.geometry = o.geometry.clone();
         const own = OWN_MATERIAL.find(([re]) => re.test(o.name));
         const name = own ? own[1] : o.material.name;
         if (!mats.has(name)) mats.set(name, o.material.clone());
@@ -385,6 +354,7 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
     fox.mats.get("brown")?.color.set(fur.shade);
     fox.mats.get("tail")?.color.set(findTailColor(parts).main);
     fox.mats.get("ear")?.color.set(findEarColor(parts).main);
+    fox.mats.get("earTip")?.color.set(findEarColor(parts).shade);
     fox.mats.get("paw")?.color.set(findPawColor(parts));
     const blush = findBlushColor(parts.blushColor);
     if (blush) fox.mats.get("pink")?.color.set(blush);
@@ -397,6 +367,8 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
     }
   }, [fox, parts]);
 
+  useEffect(() => { fitBody(nodes, parts); }, [nodes, parts]);
+
   // Part styles → node transforms/visibility.
   // Mesh positions are baked into the geometry (all node transforms are
   // empty), so every scale/rotation must pivot around the part's own anchor,
@@ -407,6 +379,8 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
     // GLTFLoader sanitizes node names ("Tail.0" → "Tail0"); try both forms.
     const n = (name: string) =>
       nodes.get(name) ?? nodes.get(name.replace(/[^\w-]/g, ""));
+
+    const surface = faceSurface(n("Head") as THREE.Mesh, n("Muzzle") as THREE.Mesh);
 
     type ZMode = "center" | "min" | "max";
     const anchorOf = (mesh: THREE.Mesh, zMode: ZMode) => {
@@ -469,43 +443,11 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
       );
     };
 
-    /** Tilt a baked-geometry mesh sideways (about the length axis) around an anchor. */
-    const setTilt = (
-      node: THREE.Object3D | undefined,
-      angle: number,
-      a?: THREE.Vector3,
-      lift = 0,
-    ) => {
-      if (!(node instanceof THREE.Mesh)) return;
-      const base = a ?? anchorOf(node, "min");
-      node.scale.set(1, 1, 1);
-      node.rotation.set(0, angle, 0);
-      const rotated = base.clone().applyEuler(node.rotation);
-      node.position.copy(base.clone().sub(rotated));
-      node.position.z += lift;
-    };
-
-    // Local axes of this model: x = fox's left-right, y = head-to-tail length
-    // (face looks toward -y = the camera), z = height.
-    // Bold scales — subtle ones read as "nothing happened".
-
-    // body shape (anchored at the ground so feet stay planted); the cream
-    // belly and chest layers ride along with it
-    const bodyA = anchor("Body", "min");
-    const bodyGroup = ["Body", "Belly", "Chest"];
-    const bodyScale: [number, number, number] =
-      parts.body === "chunky" ? [1.55, 1.1, 1.3]
-      : parts.body === "tall" ? [0.85, 0.9, 1.6]
-      : parts.body === "bean" ? [0.9, 0.95, 1.35]
-      : [1, 1, 1];
-    setScaleAll(bodyGroup, bodyScale, "min", bodyA);
-    // the body grows up from its belly line, so the head rides up with its back
-    const bodyMesh = n("Body");
-    const bodyHeight =
-      bodyMesh instanceof THREE.Mesh
-        ? anchorOf(bodyMesh, "max").z - anchorOf(bodyMesh, "min").z
-        : 0;
-    const lift = (bodyScale[2] - 1) * bodyHeight;
+    // Body, belly, legs and paws now share a continuous geometry deformation.
+    // Their object transforms stay free for the meadow gait.
+    for (const name of ["Body", "Belly", "Chest"]) setScale(n(name), [1, 1, 1]);
+    const offset = headOffset(parts);
+    const lift = offset.z;
 
     // head shape: the whole face rig scales around the skull's center
     const headA = anchor("Head", "center");
@@ -522,96 +464,58 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
       : [1, 1, 1];
     setScaleAll(headGroup, headScale, "center", headA, lift);
 
-    // ears (anchored at their base so they stay attached)
+    // Every layer of an ear follows its skull, including the cream insert.
     for (const side of ["L", "R"] as const) {
-      const earA = anchor(`Ear.${side}`, "min");
-      const earGroup = [`Ear.${side}`, `InnerEar.${side}`, `EarTip.${side}`];
-      const dir = side === "L" ? 1 : -1;
-      if (parts.ears === "big") setScaleAll(earGroup, [1.35, 1.25, 1.75], "min", earA, lift);
-      else if (parts.ears === "round") setScaleAll(earGroup, [1.45, 1.2, 0.5], "min", earA, lift);
-      else if (parts.ears === "folded")
-        earGroup.forEach((name) => setTilt(n(name), dir * 0.95, earA, lift));
-      else setScaleAll(earGroup, [1, 1, 1], "min", earA, lift);
+      const original = n(`Ear.${side}`);
+      const base = original instanceof THREE.Mesh
+        ? (original.userData.earRoot ??= anchor(`Ear.${side}`, "min")!.clone()) as THREE.Vector3 : new THREE.Vector3();
+      for (const prefix of ["Ear", "InnerEar", "EarTip", "EarRound", "InnerEarRound"]) {
+        const mesh = n(`${prefix}.${side}`);
+        if (!(mesh instanceof THREE.Mesh)) continue;
+        const round = prefix.includes("Round");
+        mesh.visible = round === (parts.ears === "round");
+        deformMesh(mesh, (p) => {
+          if (round) return p.clone();
+          const q = p.clone().sub(base);
+          if (parts.ears === "big") q.multiply(new THREE.Vector3(1.2, 1.15, 1.35));
+          if (parts.ears === "folded") {
+            // Fold the upper ear forward, leaving its base seated in the head.
+            const t = THREE.MathUtils.smoothstep(q.z, 0.04, 0.25);
+            q.applyAxisAngle(new THREE.Vector3(1, 0, 0), t * 1.7);
+          }
+          return q.add(base);
+        });
+        setScaleComposed(mesh, headScale, headA, [1, 1, 1], base, lift);
+      }
     }
 
-    // legs: long = the dark socks and the leg bands stretch up into the body
-    for (const leg of ["FL", "FR", "BL", "BR"]) {
-      const l = n(`Leg.${leg}`);
-      const p = n(`Paw.${leg}`);
-      if (parts.legs === "long") {
-        setScale(l, [0.85, 0.85, 3.2], "min");
-        setScale(p, [0.85, 0.85, 1.7], "min");
-      } else if (parts.legs === "socks") {
-        setScale(l, [1, 1, 1]);
-        setScale(p, [1.35, 1.35, 1.6], "min"); // bigger paw "boots"
-      } else {
-        setScale(l, [1, 1, 1]);
-        setScale(p, [1, 1, 1]);
-      }
-      // the gait swings leg and paw together from the top of the leg
+    for (const leg of LEGS) {
+      const l = n(`Leg.${leg}`), p = n(`Paw.${leg}`);
       const hip = l instanceof THREE.Mesh ? anchorOf(l, "max") : undefined;
       for (const node of [l, p]) {
-        if (node && hip) node.userData.rest = { p: node.position.clone(), s: node.scale.clone(), pivot: hip };
+        setScale(node, [1, 1, 1]);
+        if (node instanceof THREE.Mesh && hip) preparePose(node, hip);
       }
     }
 
-    // tail: 5 segments Tail.0..4 (4 is the pale tip). Styles pivot around the
-    // tail base so the whole tail reshapes as one piece; the authored tail
-    // already sweeps low with an upturned tip (the "bushy" look).
-    const tailBase = anchor("Tail.0", "min");
-    const segs = [0, 1, 2, 3, 4].map((i) => n(`Tail.${i}`));
-    segs.forEach((s, i) => {
-      if (!s) return;
-      s.visible = true;
-      if (parts.tail === "stub") {
-        s.visible = i === 0;
-        setScale(s, [1.1, 1.1, 1], "min");
-      } else if (parts.tail === "thin")
-        setScale(s, [0.5, 0.75, 0.75], "min", tailBase);
-      else if (parts.tail === "curl")
-        setScale(s, [1, 0.92, 1.35], "min", tailBase); // lifts the sweep higher
-      else setScale(s, [1.25, 1.08, 1], "min", tailBase); // bushy: plumper
-      if (tailBase) s.userData.rest = { p: s.position.clone(), s: s.scale.clone(), pivot: tailBase };
-    });
+    const tailBase = bodyPoint(new THREE.Vector3(0.07, 0.375, 0.30), parts);
+    for (const name of [...[0, 1, 2, 3, 4].map(i => `Tail.${i}`), "TailPuff"]) {
+      const node = n(name);
+      if (!node) continue;
+      node.visible = name === "TailPuff" ? parts.tail === "stub" : parts.tail !== "stub";
+      setScale(node, [1, 1, 1]);
+      if (node instanceof THREE.Mesh) preparePose(node, tailBase, true);
+    }
 
-    // blush patches: reshape in the cheek plane, hidden when the fox wears none
-    const showBlush = findBlushColor(parts.blushColor) !== "";
-    const map = BLUSH_SHAPES[parts.blush] ?? BLUSH_SHAPES.round;
+    // Rebuild actual outlines and wrap each triangle onto the sculpt.
     for (const side of ["L", "R"] as const) {
-      const b = n(`Blush.${side}`);
-      if (!(b instanceof THREE.Mesh)) continue;
-      b.visible = showBlush;
-      const base = b.userData.base as THREE.BufferGeometry | undefined;
-      if (!base) continue;
-      const src = base.getAttribute("position");
-      const geo = base.clone();
-      const pos = geo.getAttribute("position") as THREE.BufferAttribute;
-      // the patch's own frame: x across the face, z up, y into the cheek
-      base.computeBoundingBox();
-      const bb = base.boundingBox!;
-      const c = bb.getCenter(new THREE.Vector3());
-      const rx = Math.max((bb.max.x - bb.min.x) / 2, 1e-6);
-      const rz = Math.max((bb.max.z - bb.min.z) / 2, 1e-6);
-      for (let i = 0; i < pos.count; i++) {
-        const u = (src.getX(i) - c.x) / rx;
-        const v = (src.getZ(i) - c.z) / rz;
-        const out = map(u, v);
-        if (!out) {
-          // collapse dropped vertices onto the centre so they leave no face
-          pos.setX(i, c.x);
-          pos.setZ(i, c.z);
-          continue;
-        }
-        pos.setX(i, c.x + out[0] * rx);
-        pos.setZ(i, c.z + out[1] * rz);
-      }
-      pos.needsUpdate = true;
-      geo.computeVertexNormals();
-      b.geometry.dispose();
-      b.geometry = geo;
-      delete b.userData["anchor-center"];
-      delete b.userData["anchor-min"];
-      delete b.userData["anchor-max"];
+      const mesh = n(`Blush.${side}`);
+      if (!(mesh instanceof THREE.Mesh)) continue;
+      mesh.visible = !!findBlushColor(parts.blushColor);
+      mesh.geometry.dispose();
+      mesh.geometry = blushGeometry(parts.blush, side === "L" ? 1 : -1, surface);
+      for (const key of ["anchor-center", "anchor-min", "anchor-max"]) delete mesh.userData[key];
+      setScaleComposed(mesh, headScale, headA, [1, 1, 1], headA, lift);
     }
 
     // fur: fluffy extras
@@ -646,9 +550,13 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
         };
         const closed = ex.top >= 0.99;
         if (closed) {
-          // one cap covers the whole eye; the seam is a tilted ring so it bows
-          reshape(top, capGeometry(c, r, 0, Math.PI, tilt, 0, 1.06), true);
-          reshape(lashTop, capGeometry(c, r, Math.PI / 2 - 0.06 + ex.seamDrop, 0.12, tilt, ex.seam, 1.075), true);
+          // Closed eyes are a smile crease seated on the fur, not an empty eyeball shell.
+          reshape(top, new THREE.BufferGeometry(), false);
+          const points: [number, number][] = Array.from({ length: 13 }, (_, i) => {
+            const t = i / 12;
+            return [c.x + (t - 0.5) * r.x * 1.8, c.z + Math.sin(t * Math.PI) * r.z * 0.28 - r.z * 0.08];
+          });
+          reshape(lashTop, faceLine(points, surface, 0.004), true);
           reshape(bot, new THREE.BufferGeometry(), false);
           reshape(lashBot, new THREE.BufferGeometry(), false);
         } else {
@@ -689,15 +597,17 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
       apply(n(`Pupil.${side}`), (e) => (e.visible = open));
       apply(n(`EyeShine.${side}`), (e) => (e.visible = open && ex.shine));
 
-      // brows: rotate about their own centre (after the head-shape scale) and lift
       const brow = n(`Brow.${side}`);
       if (brow instanceof THREE.Mesh) {
-        const a = anchorOf(brow, "center");
-        const rot = new THREE.Euler(0, sign * ex.browInner, 0);
-        const sa = a.clone().multiply(brow.scale);
-        brow.rotation.copy(rot);
-        brow.position.add(sa).sub(sa.clone().applyEuler(rot));
-        brow.position.z += ex.browLift;
+        if (!brow.userData.browCenter) brow.userData.browCenter = anchorOf(brow, "center").clone();
+        const c = brow.userData.browCenter as THREE.Vector3;
+        const points: [number, number][] = Array.from({ length: 13 }, (_, i) => {
+          const t = i / 12, x = c.x + (t - 0.5) * 0.10;
+          return [x, c.z + Math.sin(t * Math.PI) * 0.009 - sign * ex.browInner * (x - c.x) + ex.browLift];
+        });
+        brow.geometry.dispose(); brow.geometry = faceLine(points, surface, 0.006);
+        for (const key of ["anchor-center", "anchor-min", "anchor-max"]) delete brow.userData[key];
+        setScaleComposed(brow, headScale, headA, [1, 1, 1], headA, lift);
       }
     }
 
@@ -727,12 +637,23 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
       apply(n("Mouth"), (m) => (m.visible = false));
     }
 
-    const noseScale: [number, number, number] =
-      parts.nose === "big" ? [1.9, 1.4, 1.8]
-      : parts.nose === "triangle" ? [1.45, 1, 1.6]
-      : parts.nose === "heart" ? [1.7, 1.2, 1.1]
-      : [1, 1, 1];
-    setScaleComposed(n("Nose"), headScale, headA, noseScale, anchor("Nose", "center"), lift);
+    const nose = n("Nose");
+    if (nose instanceof THREE.Mesh) {
+      if (!nose.userData.originalNose) {
+        nose.geometry.computeBoundingBox();
+        nose.userData.originalNose = { geometry: nose.geometry.clone(), center: nose.geometry.boundingBox!.getCenter(new THREE.Vector3()) };
+      }
+      const original = nose.userData.originalNose as { geometry: THREE.BufferGeometry; center: THREE.Vector3 };
+      nose.geometry.dispose();
+      nose.geometry = parts.nose === "triangle" || parts.nose === "heart" ? noseGeometry(parts.nose, original.center) : original.geometry.clone();
+      for (const key of ["anchor-center", "anchor-min", "anchor-max"]) delete nose.userData[key];
+      const scale: [number, number, number] = parts.nose === "big" ? [1.5, 1.15, 1.35] : [1, 1, 1];
+      setScaleComposed(nose, headScale, headA, scale, original.center, lift);
+    }
+    // Carry the complete face assembly along the body's length axis too.
+    for (const [name, node] of nodes) {
+      if (/^(Head|Muzzle|Nose|Mouth|HairTuft|Blush|Brow|Eye|Iris|Pupil|Lid|Lash|Ear|InnerEar)/.test(name)) node.position.setY(node.position.y + offset.y);
+    }
   }, [nodes, parts]);
 
   useEffect(() => attachAccessories(nodes, parts), [nodes, parts]);
@@ -773,10 +694,10 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
       // leap: front legs reach forward (-y is the nose), hind legs trail back
       const leap = leg.startsWith("F") ? -0.7 : 0.6;
       const ang = trot * (1 - m.air) + leap * m.air;
-      swing(node(`Leg.${leg}`), ang, 0);
-      swing(node(`Paw.${leg}`), ang, 0);
+      bendPart(node(`Leg.${leg}`), ang);
+      bendPart(node(`Paw.${leg}`), ang);
     }
-    for (let i = 0; i < 5; i++) swing(node(`Tail.${i}`), 0, m.wag * (0.55 + i * 0.12));
+    for (const name of [...[0, 1, 2, 3, 4].map(i => `Tail.${i}`), "TailPuff"]) bendPart(node(name), m.wag * 0.65, true);
   });
 
   return (

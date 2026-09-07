@@ -1,0 +1,39 @@
+{
+  "results": [
+    {
+      "biome": "meadow",
+      "seed": 3210937355,
+      "finds": 36,
+      "checks": [
+        "keyboard walk",
+        "jump",
+        "camera drag and zoom",
+        "animal warning/chase/catch",
+        "all pickups",
+        "completion",
+        "fresh layout and reset",
+        "keyboard movement after restart"
+      ]
+    },
+    {
+      "biome": "snow",
+      "seed": 987032663,
+      "finds": 36,
+      "checks": [
+        "keyboard walk",
+        "jump",
+        "camera drag and zoom",
+        "animal warning/chase/catch",
+        "all pickups",
+        "completion",
+        "fresh layout and reset",
+        "keyboard movement after restart"
+      ]
+    }
+  ],
+  "mobile": [
+    "meadow",
+    "snow"
+  ],
+  "errors": []
+}

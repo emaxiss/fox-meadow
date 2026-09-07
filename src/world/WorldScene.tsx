@@ -5,7 +5,6 @@ import * as THREE from "three";
 import { FoxModel, type FoxMotion } from "../parts/FoxModel";
 import type { FoxParts } from "../parts/parts";
 import {
-  ACORN_COUNT,
   PATH_HALF_WIDTH,
   RUN_SPEED,
   STRIDE,
@@ -19,11 +18,14 @@ import {
   type BearMode,
   type BearState,
   type Level,
+  type CollectibleKind,
+  mulberry32,
   type PlayerState,
   START_BEAR,
   START_PLAYER,
   stepBear,
 } from "./world";
+import { START_DOG, stepDog, type DogMode, type DogState } from "./dog";
 import { readControls, takeOrbitTurn, type Controls } from "./input";
 import { playFanfare, playPickup } from "./audio";
 import { sfx } from "../runner/sound";
@@ -105,7 +107,22 @@ function Instances({
 }
 
 function Scenery({ level }: { level: Level }) {
-  const { nodes } = useGLTF(KIT_URL) as unknown as { nodes: KitNodes };
+  const { nodes: original } = useGLTF(KIT_URL) as unknown as { nodes: KitNodes };
+  const nodes = useMemo(() => {
+    if (level.biome !== "snow") return original;
+    const snowy = { ...original };
+    for (const [name, mesh] of Object.entries(original)) {
+      const color = name.endsWith("_Crown") || name === "Bush" ? "#E6F0F4"
+        : name.startsWith("Rock_") ? "#ABC4D6" : name.endsWith("_Trunk") ? "#7E8D92" : null;
+      if (color) snowy[name] = new THREE.Mesh(mesh.geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+    }
+    return snowy;
+  }, [original, level.biome]);
+  useEffect(() => () => {
+    if (nodes !== original) for (const [name, mesh] of Object.entries(nodes)) {
+      if (mesh !== original[name]) (mesh.material as THREE.Material).dispose();
+    }
+  }, [nodes, original]);
 
   const placed = useMemo(() => {
     const at = (x: number, z: number, s = 1, sink = 0.12): Placement => ({
@@ -124,7 +141,7 @@ function Scenery({ level }: { level: Level }) {
     const flowers: Placement[] = [];
     const clover: Placement[] = [];
     for (const f of level.flowers) (f.c === 2 ? clover : flowers).push(at(f.x, f.z, 1.1 + (f.c % 2) * 0.3, 0.02));
-    const oak = [at(level.landmark.x, level.landmark.z, 1, 0.3)];
+    const oak = [at(level.landmark.x, level.landmark.z, level.biome === "snow" ? 1.45 : 1, 0.3)];
     // a few kit bushes, scaled up and lifted, make clouds
     const clouds: Placement[] = [
       { x: -40, y: 34, z: 60, rot: 0.4, s: 9 },
@@ -152,15 +169,17 @@ function Scenery({ level }: { level: Level }) {
           <Instances mesh={nodes[`${name}_Crown`]} items={placed.trees[kind]} castShadow />
         </group>
       ))}
-      <Instances mesh={nodes.Oak_Trunk} items={placed.oak} castShadow />
-      <Instances mesh={nodes.Oak_Crown} items={placed.oak} castShadow />
+      <Instances mesh={nodes[level.biome === "snow" ? "TreePine_Trunk" : "Oak_Trunk"]} items={placed.oak} castShadow />
+      <Instances mesh={nodes[level.biome === "snow" ? "TreePine_Crown" : "Oak_Crown"]} items={placed.oak} castShadow />
       <Instances mesh={nodes.Rock_A} items={placed.rocksA} castShadow receiveShadow />
       <Instances mesh={nodes.Rock_B} items={placed.rocksB} castShadow receiveShadow />
       <Instances mesh={nodes.Bush} items={placed.bushes} castShadow />
+      {level.biome !== "snow" && <>
       <Instances mesh={nodes.Flower_Stem} items={placed.flowers} />
       <Instances mesh={nodes.Flower_Petal} items={placed.flowers} />
       <Instances mesh={nodes.Flower_Center} items={placed.flowers} />
       <Instances mesh={nodes.Clover} items={placed.clover} />
+      </>}
       <Instances mesh={cloudMesh} items={placed.clouds} />
     </group>
   );
@@ -175,10 +194,11 @@ function Terrain({ level }: { level: Level }) {
     g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
-    const grass = new THREE.Color("#8CBB6C");
-    const grassDark = new THREE.Color("#669E52");
-    const forest = new THREE.Color("#4E8540");
-    const sand = new THREE.Color("#E6D3A6");
+    const snow = level.biome === "snow";
+    const grass = new THREE.Color(snow ? "#F2F7FC" : "#8CBB6C");
+    const grassDark = new THREE.Color(snow ? "#CBDEEC" : "#669E52");
+    const forest = new THREE.Color(snow ? "#9CBBCB" : "#4E8540");
+    const sand = new THREE.Color(snow ? "#B0CDDF" : "#E6D3A6");
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -207,14 +227,14 @@ function Terrain({ level }: { level: Level }) {
       {/* the world beyond the plane, fading into the fog */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.2, 0]}>
         <circleGeometry args={[420, 48]} />
-        <meshStandardMaterial color="#4E8540" roughness={1} />
+        <meshStandardMaterial color={level.biome === "snow" ? "#9CBBCB" : "#4E8540"} roughness={1} />
       </mesh>
     </group>
   );
 }
 
 /** Distant hills: soft blue-green silhouettes, lower contrast than the play space. */
-function Hills() {
+function Hills({ snow }: { snow: boolean }) {
   const hills = useMemo(() => {
     const out: { x: number; z: number; sx: number; sy: number; sz: number }[] = [];
     for (let i = 0; i < 9; i++) {
@@ -229,7 +249,7 @@ function Hills() {
       {hills.map((h, i) => (
         <mesh key={i} position={[h.x, -2, h.z]} scale={[h.sx, h.sy, h.sz]}>
           <sphereGeometry args={[1, 24, 16]} />
-          <meshStandardMaterial color="#A6C6B3" roughness={1} />
+          <meshStandardMaterial color={snow ? "#C2D6E7" : "#A6C6B3"} roughness={1} />
         </mesh>
       ))}
     </group>
@@ -237,6 +257,12 @@ function Hills() {
 }
 
 function Acorns({ level, collected }: { level: Level; collected: RefObject<Set<number>> }) {
+  return <>{(["acorn", "berry", "mushroom", "crystal"] as CollectibleKind[]).map(kind =>
+    <Collectibles key={kind} level={level} collected={collected} kind={kind} />)}</>;
+}
+function Collectibles({ level, collected, kind }: { level: Level; collected: RefObject<Set<number>>; kind: CollectibleKind }) {
+  const finds = useMemo(() => level.acorns.filter(a => (a.kind ?? "acorn") === kind), [level, kind]);
+  const name = { acorn: "Acorn", berry: "Berry", mushroom: "Mushroom", crystal: "Crystal" }[kind];
   const { nodes } = useGLTF(KIT_URL) as unknown as { nodes: KitNodes };
   const nut = useRef<THREE.InstancedMesh>(null);
   const cap = useRef<THREE.InstancedMesh>(null);
@@ -250,7 +276,7 @@ function Acorns({ level, collected }: { level: Level; collected: RefObject<Set<n
     const a = nut.current;
     const b = cap.current;
     if (!a || !b) return;
-    level.acorns.forEach((ac, i) => {
+    finds.forEach((ac, i) => {
       const gone = collected.current.has(ac.id);
       const y = groundHeight(ac.x, ac.z) + 0.22 + 0.1 * Math.sin(t * 2.4 + i);
       P.set(ac.x, y, ac.z);
@@ -266,8 +292,8 @@ function Acorns({ level, collected }: { level: Level; collected: RefObject<Set<n
   });
   return (
     <group>
-      <instancedMesh ref={nut} args={[nodes.Acorn_Nut.geometry, nodes.Acorn_Nut.material, ACORN_COUNT]} castShadow frustumCulled={false} />
-      <instancedMesh ref={cap} args={[nodes.Acorn_Cap.geometry, nodes.Acorn_Cap.material, ACORN_COUNT]} castShadow frustumCulled={false} />
+      <instancedMesh ref={nut} args={[nodes[`${name}_Nut`].geometry, nodes[`${name}_Nut`].material, finds.length]} castShadow frustumCulled={false} />
+      <instancedMesh ref={cap} args={[nodes[`${name}_Cap`].geometry, nodes[`${name}_Cap`].material, finds.length]} castShadow frustumCulled={false} />
     </group>
   );
 }
@@ -366,7 +392,8 @@ const ease = (t: number, from: number, span: number) => {
  * down with its eyes shut while it sleeps; when woken it opens its eyes wide,
  * gets up, looks about, and only then lowers its brows and opens its mouth.
  */
-function Bear({ bear }: { bear: RefObject<BearState> }) {
+export function MeadowAnimal({ animal, kind }: { animal: RefObject<BearState | DogState>; kind: "Bear" | "Dog" | "Polar" }) {
+  const size = kind === "Dog" ? 0.7 : 1;
   const { nodes } = useGLTF(KIT_URL) as unknown as { nodes: KitNodes };
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -376,13 +403,14 @@ function Bear({ bear }: { bear: RefObject<BearState> }) {
   const mouth = useRef<THREE.Mesh>(null);
   const snore = useRef<THREE.Sprite>(null);
   const shout = useRef<THREE.Sprite>(null);
+  const tail = useRef<THREE.Mesh>(null);
   const phase = useRef(0);
   const lie = useRef(1);
   const snoreTex = useMemo(() => makeTextTexture("Zz", "#3A2718"), []);
   const shoutTex = useMemo(() => makeTextTexture("!", "#E0453A"), []);
 
   useFrame(({ clock }, delta) => {
-    const b = bear.current;
+    const b = animal.current;
     const g = root.current;
     if (!g) return;
     const t = clock.getElapsedTime();
@@ -392,12 +420,14 @@ function Bear({ bear }: { bear: RefObject<BearState> }) {
     const asleep = b.mode === "sleeping";
 
     // lying down <-> standing, eased so going back to sleep is not a snap
-    const lieGoal = asleep ? 1 : waking ? 1 - ease(w, 0.3, 0.6) : 0;
+    const startledWhileWalking = kind === "Dog" && !(b as DogState).alertFromSleep;
+    const lieGoal = asleep ? 1 : waking && !startledWhileWalking ? 1 - ease(w, 0.3, 0.6) : 0;
     lie.current += (lieGoal - lie.current) * (1 - Math.exp(-7 * dt));
     const L = lie.current;
 
-    g.position.set(b.x, groundHeight(b.x, b.z) - 0.05 - LIE_DROP * L, b.z);
+    g.position.set(b.x, groundHeight(b.x, b.z) - (0.05 + LIE_DROP * L) * size, b.z);
     g.rotation.y = b.heading;
+    if (tail.current) tail.current.rotation.set(-0.65 * L, 0, asleep ? 0 : Math.sin(t * (b.mode === "chasing" ? 10 : 4)) * 0.3);
     const moving = b.speed > 0.1;
     if (moving) phase.current += (b.speed / 2.6) * Math.PI * 2 * dt;
     legs.current.forEach((leg, i) => {
@@ -440,7 +470,7 @@ function Bear({ bear }: { bear: RefObject<BearState> }) {
       angry = 1;
     } else {
       // trudging home: tired half-closed eyes
-      eyeH = 0.6;
+      eyeH = b.mode === "wandering" ? 1 : 0.6;
     }
     if (angry > 0) eyeH *= 1 - 0.25 * angry;
     eyes.current.forEach((eye) => eye?.scale.set(eyeW, eyeH, 1));
@@ -480,19 +510,23 @@ function Bear({ bear }: { bear: RefObject<BearState> }) {
   });
 
   return (
-    <group ref={root}>
+    <group ref={root} scale={size}>
       <group ref={body}>
-        <mesh geometry={nodes.Bear_Body.geometry} material={nodes.Bear_Body.material} castShadow />
-        <mesh geometry={nodes.Bear_Snout.geometry} material={nodes.Bear_Snout.material} castShadow />
-        <mesh geometry={nodes.Bear_Nose.geometry} material={nodes.Bear_Nose.material} />
+        <mesh geometry={nodes[`${kind}_Body`].geometry} material={nodes[`${kind}_Body`].material} castShadow />
+        <mesh geometry={nodes[`${kind}_Snout`].geometry} material={nodes[`${kind}_Snout`].material} castShadow />
+        <mesh geometry={nodes[`${kind}_Nose`].geometry} material={nodes[`${kind}_Nose`].material} />
+        {kind === "Dog" && <>
+          {["Ears", "Collar", "Tag"].map(name => <mesh key={name} geometry={nodes[`Dog_${name}`].geometry} material={nodes[`Dog_${name}`].material} castShadow />)}
+          <mesh ref={tail} position={[0, 1.4, -0.95]} geometry={nodes.Dog_Tail.geometry} material={nodes.Dog_Tail.material} castShadow />
+        </>}
         {[-1, 1].map((side, i) => (
           <mesh
             key={`eye${side}`}
             ref={(el) => {
               eyes.current[i] = el;
             }}
-            geometry={nodes.Bear_Eye.geometry}
-            material={nodes.Bear_Eye.material}
+            geometry={nodes[`${kind}_Eye`].geometry}
+            material={nodes[`${kind}_Eye`].material}
             position={[side * EYE_POS[0], EYE_POS[1], EYE_POS[2]]}
           />
         ))}
@@ -502,16 +536,16 @@ function Bear({ bear }: { bear: RefObject<BearState> }) {
             ref={(el) => {
               brows.current[i] = el;
             }}
-            geometry={nodes.Bear_Brow.geometry}
-            material={nodes.Bear_Brow.material}
+            geometry={nodes[`${kind}_Brow`].geometry}
+            material={nodes[`${kind}_Brow`].material}
             position={[side * BROW_POS[0], BROW_POS[1], BROW_POS[2]]}
             visible={false}
           />
         ))}
         <mesh
           ref={mouth}
-          geometry={nodes.Bear_Mouth.geometry}
-          material={nodes.Bear_Mouth.material}
+          geometry={nodes[`${kind}_Mouth`].geometry}
+          material={nodes[`${kind}_Mouth`].material}
           position={[0, 1.29, 1.8]}
           rotation={[0.5, 0, 0]}
           visible={false}
@@ -525,7 +559,7 @@ function Bear({ bear }: { bear: RefObject<BearState> }) {
             legs.current[i] = el;
           }}
         >
-          <mesh geometry={nodes.Bear_Leg.geometry} material={nodes.Bear_Leg.material} castShadow />
+          <mesh geometry={nodes[`${kind}_Leg`].geometry} material={nodes[`${kind}_Leg`].material} castShadow />
         </group>
       ))}
       <sprite ref={snore} scale={[0.6, 0.6, 1]}>
@@ -549,11 +583,12 @@ export interface WorldSceneProps {
   onComplete: () => void;
   /** The bear woke, gave up, or went back to sleep. */
   onBear?: (mode: BearMode) => void;
-  /** The bear got the fox: it is back at the start. */
-  onCaught?: () => void;
+  onDog?: (mode: DogMode) => void;
+  /** An animal caught the fox: it is back at the start. */
+  onCaught?: (animal: "bear" | "dog") => void;
 }
 
-function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, onBear, onCaught }: WorldSceneProps) {
+function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, onBear, onDog, onCaught }: WorldSceneProps) {
   const camera = useThree((s) => s.camera);
   const foxGroup = useRef<THREE.Group>(null);
   const light = useRef<THREE.DirectionalLight>(null);
@@ -574,16 +609,18 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
 
   const bear = useRef<BearState>({ ...START_BEAR });
   const lastGrowl = useRef(0);
-  const callbacks = useRef({ onPickup, onComplete, onBear, onCaught });
+  const dog = useRef<DogState>({ ...START_DOG });
+  const lastBark = useRef(0);
+  const callbacks = useRef({ onPickup, onComplete, onBear, onDog, onCaught });
   useEffect(() => {
-    callbacks.current = { onPickup, onComplete, onBear, onCaught };
-  }, [onPickup, onComplete, onBear, onCaught]);
+    callbacks.current = { onPickup, onComplete, onBear, onDog, onCaught };
+  }, [onPickup, onComplete, onBear, onDog, onCaught]);
 
   // dev-only: lets a script drop the fox somewhere (screenshots, bug repros)
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     const w = window as unknown as {
-      __meadow?: { teleport: (x: number, z: number, heading?: number) => void; bear: () => BearState };
+      __meadow?: { teleport: (x: number, z: number, heading?: number) => void; bear: () => BearState; dog: () => DogState; player: () => PlayerState; level: () => Level };
     };
     w.__meadow = {
       teleport: (x, z, heading = player.current.heading) => {
@@ -591,11 +628,14 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
         camYaw.current = heading;
       },
       bear: () => bear.current,
+      dog: () => dog.current,
+      player: () => player.current,
+      level: () => level,
     };
     return () => {
       delete w.__meadow;
     };
-  }, []);
+  }, [level]);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -633,7 +673,28 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
         sfx.hit();
         p = { ...START_PLAYER };
         player.current = p;
-        callbacks.current.onCaught?.();
+        callbacks.current.onCaught?.("bear");
+      }
+      if (level.biome === "meadow") {
+        const dogBefore = dog.current.mode;
+        const d = stepDog(dog.current, { x: p.x, z: p.z, y: p.y }, dt, level);
+        dog.current = d.dog;
+        if (d.dog.mode !== dogBefore) {
+          callbacks.current.onDog?.(d.dog.mode);
+          if (d.dog.mode === "waking" || d.dog.mode === "chasing") {
+            sfx.bark();
+            lastBark.current = t;
+          }
+        } else if (d.dog.mode === "chasing" && t - lastBark.current > 2.6) {
+          sfx.bark();
+          lastBark.current = t;
+        }
+        if (d.caught) {
+          sfx.hit();
+          p = { ...START_PLAYER };
+          player.current = p;
+          callbacks.current.onCaught?.("dog");
+        }
       }
     } else {
       p = { ...p, speed: 0 };
@@ -731,7 +792,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
         const n = collected.current.size;
         playPickup(n);
         callbacks.current.onPickup(n);
-        if (n >= ACORN_COUNT) {
+        if (n >= level.acorns.length) {
           playFanfare();
           callbacks.current.onComplete();
         }
@@ -743,7 +804,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
     <group>
       <directionalLight
         ref={light}
-        color="#FFECC8"
+        color={level.biome === "snow" ? "#EAF4FF" : "#FFECC8"}
         intensity={2.1}
         position={[16, 30, 10]}
         target={target}
@@ -764,13 +825,34 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
         <FoxModel parts={parts} motion={motion} />
       </group>
       <Acorns level={level} collected={collected} />
-      <Bear bear={bear} />
+      <MeadowAnimal animal={bear} kind={level.biome === "snow" ? "Polar" : "Bear"} />
+      {level.biome === "meadow" && <MeadowAnimal animal={dog} kind="Dog" />}
       <Puffs queue={puffs} />
     </group>
   );
 }
 
+function Snowfall() {
+  const points = useRef<THREE.Points>(null);
+  const positions = useMemo(() => {
+    const rng = mulberry32(1234);
+    return Float32Array.from({ length: 900 * 3 }, (_, i) => i % 3 === 1 ? rng() * 22 : (rng() - 0.5) * 130);
+  }, []);
+  useFrame((_, delta) => {
+    if (!points.current) return;
+    const p = points.current.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, (p.getY(i) - Math.min(delta, .05) * 1.1 + 22) % 22);
+    p.needsUpdate = true;
+  });
+  return <points ref={points} frustumCulled={false}>
+    <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry>
+    <pointsMaterial color="#FFFFFF" size={0.1} transparent opacity={0.8} depthWrite={false} />
+  </points>;
+}
+
 export function WorldScene(props: WorldSceneProps) {
+  const snow = props.level.biome === "snow";
+  const sky = snow ? "#C5DCEB" : SKY;
   return (
     <Canvas
       shadows
@@ -779,13 +861,14 @@ export function WorldScene(props: WorldSceneProps) {
       gl={{ antialias: true }}
       style={{ touchAction: "none" }}
     >
-      <color attach="background" args={[SKY]} />
-      <fogExp2 attach="fog" args={[SKY, 0.013]} />
-      <hemisphereLight args={[SKY, "#6E9B4E", 0.9]} />
+      <color attach="background" args={[sky]} />
+      <fogExp2 attach="fog" args={[sky, snow ? 0.010 : 0.013]} />
+      <hemisphereLight args={[sky, snow ? "#92B4CB" : "#6E9B4E", 0.9]} />
       <directionalLight position={[-20, 12, -16]} intensity={0.35} color="#BFD8E8" />
       <Suspense fallback={null}>
         <Terrain level={props.level} />
-        <Hills />
+        <Hills snow={snow} />
+        {snow && <Snowfall />}
         <Scenery level={props.level} />
         <Sim {...props} />
       </Suspense>

@@ -4,6 +4,7 @@ import { ContactShadows, OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { FoxModel } from "../parts/FoxModel";
+import { foxFraming } from "../parts/framing";
 import type { FoxParts } from "../parts/parts";
 
 export type StageView = "full" | "head";
@@ -16,18 +17,19 @@ const FRAMING: Record<StageView, { position: [number, number, number]; target: [
 
 /** Glides the camera between framings when the view changes; hands off to the
  *  user's drag once it has settled. */
-function CameraRig({ view, extraHeight, controls }: { view: StageView; extraHeight: number; controls: React.RefObject<OrbitControlsImpl | null> }) {
+function CameraRig({ view, parts, controls }: { view: StageView; parts: FoxParts; controls: React.RefObject<OrbitControlsImpl | null> }) {
   const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
+  const { body, head, legs, ears, hat } = parts;
   const goal = useRef<{ position: THREE.Vector3; target: THREE.Vector3 } | null>(null);
 
   useEffect(() => {
-    const f = FRAMING[view];
-    const lift = view === "full" ? extraHeight : 0;
+    const f = foxFraming({ body, head, legs, ears, hat }, view, size.width / size.height);
     goal.current = {
-      position: new THREE.Vector3(f.position[0], f.position[1] + lift * 0.5, f.position[2] + lift * 1.8),
-      target: new THREE.Vector3(f.target[0], f.target[1] + lift * 0.5, f.target[2]),
+      position: new THREE.Vector3(...f.position),
+      target: new THREE.Vector3(...f.target),
     };
-  }, [view, extraHeight]);
+  }, [view, body, head, legs, ears, hat, size.width, size.height]);
 
   useFrame((_, delta) => {
     const g = goal.current;
@@ -49,8 +51,6 @@ function CameraRig({ view, extraHeight, controls }: { view: StageView; extraHeig
 
 export function Stage3D({ parts, view = "full" }: { parts: FoxParts; view?: StageView }) {
   const controls = useRef<OrbitControlsImpl | null>(null);
-  const extraHeight = (parts.body === "tall" ? 0.75 : parts.body === "bean" ? 0.44 : parts.body === "chunky" ? 0.38 : 0)
-    + (parts.head === "heart" ? 0.12 : 0) + (parts.ears === "big" ? 0.25 : 0);
   return (
     <Canvas
       dpr={[1, 2]}
@@ -82,7 +82,7 @@ export function Stage3D({ parts, view = "full" }: { parts: FoxParts; view?: Stag
         maxPolarAngle={1.65}
         target={FRAMING.full.target}
       />
-      <CameraRig view={view} extraHeight={extraHeight} controls={controls} />
+      <CameraRig view={view} parts={parts} controls={controls} />
     </Canvas>
   );
 }

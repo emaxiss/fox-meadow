@@ -164,7 +164,6 @@ export function PartsBuilder({
         <section className="pbuilder-stage-col">
           <div className="pbuilder-stage">
             <Stage3D parts={parts} view={module.id === "face" ? "head" : "full"} />
-            {parts.name && <p className="fox-stage-name">{parts.name}</p>}
           </div>
 
           <div className="pbuilder-side-controls">

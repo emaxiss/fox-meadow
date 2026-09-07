@@ -1,0 +1,6 @@
+# Reproducible browser captures; keep the review tools and ledger in source.
+before/
+pass*/
+after/
+mixed/
+screens/

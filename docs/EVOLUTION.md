@@ -201,6 +201,13 @@ mouse drag orbits the camera (yaw and elevation), wheel zooms, and after a drag
 the camera holds for a couple of seconds before easing back behind the fox.
 Touch keeps a stick on the left half and orbits with the right, one thumb each.
 
+**Tails that differ, and a grumpy mouth.** The tail styles had been the same
+brush at three sizes. `tailShape.ts` now carries each tail vertex onto a spine
+curve per style: Wispy is a long thin whip with a wave and a droop, Curly a
+tight coil rolled up over the rump, Bushy fuller through the middle; Puff stays
+its own pompom mesh. The mouth picker gained Grumpy, a turned-over smile, drawn
+in all three renderers (3D tube, SVG thumbnail, runner sprite).
+
 **A lobby.** With two games, the builder was no longer the natural front door.
 The app now opens on the fox itself with five tiles: Play, Explore, Customize,
 My foxes, Settings. Settings collected the sound switches that had been living

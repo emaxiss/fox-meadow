@@ -1,10 +1,12 @@
+import { navigateAnimal, type Navigation } from "./navigation";
+
 // Pure logic for the meadow world: terrain height, level generation, player
 // movement and acorn pickup. No three.js here so it can be unit-tested.
 
-export const WORLD_RADIUS = 46;
-export const ACORN_COUNT = 24;
+export const WORLD_RADIUS = 58;
+export const ACORN_COUNT = 36;
 /** How many acorns line the trail; the rest are side discoveries. */
-export const TRAIL_ACORNS = 14;
+export const TRAIL_ACORNS = 18;
 export const PICKUP_RADIUS = 1.7;
 export const WALK_SPEED = 5.5;
 export const RUN_SPEED = 11;
@@ -16,10 +18,12 @@ export const STRIDE = 3.2;
 /** Half the width of the sandy trail. */
 export const PATH_HALF_WIDTH = 2.1;
 /** The old oak at the end of the trail. */
-export const LANDMARK = { x: 12, z: 41 };
+export const LANDMARK = { x: 12, z: 50 };
 export const LANDMARK_RADIUS = 2.6;
 /** Where the bear sleeps: off the trail, on the far side of the meadow. */
 export const BEAR_DEN: Point = { x: -17, z: 10 };
+/** A quiet dog clearing off the early trail. */
+export const DOG_DEN: Point = { x: 15, z: 5 };
 export const BEAR_SPEED = 8.4;
 export const BEAR_HOME_SPEED = 4.5;
 export const BEAR_TURN_RATE = 3.2; // rad/s
@@ -84,10 +88,16 @@ export interface Bush extends Point {
 export interface Flower extends Point {
   c: number;
 }
+export type Biome = "meadow" | "snow";
+export type CollectibleKind = "acorn" | "berry" | "mushroom" | "crystal";
+export const WORLD_NAMES: Record<Biome, string> = { meadow: "The Meadow", snow: "Snowfall Valley" };
+export const COLLECTIBLE_NAMES: Record<CollectibleKind, string> = { acorn: "Acorns", berry: "Berries", mushroom: "Mushrooms", crystal: "Crystals" };
 export interface Acorn extends Point {
+  kind?: CollectibleKind;
   id: number;
 }
 export interface Level {
+  biome: Biome;
   seed: number;
   trees: Tree[];
   rocks: Rock[];
@@ -150,15 +160,19 @@ function farFrom(x: number, z: number, items: Point[], min: number) {
   return items.every((i) => (i.x - x) ** 2 + (i.z - z) ** 2 >= min * min);
 }
 
-export function generateLevel(seed = 7): Level {
+export function generateLevel(seed = 7, biome: Biome = "meadow"): Level {
   const rng = mulberry32(seed);
-  const path = samplePath(1);
-  const landmark = { ...LANDMARK };
+  const landmark = biome === "snow" ? { x: -18, z: 48 } : { ...LANDMARK };
+  const path = samplePath(1, biome === "snow" ? [
+    { x: 0, z: -6 }, { x: 0, z: 0 }, { x: -5, z: 8 }, { x: -3, z: 20 },
+    { x: 7, z: 29 }, { x: 3, z: 39 }, { x: -9, z: 43 },
+    { x: landmark.x + 3, z: landmark.z - 3 },
+  ] : PATH_CONTROL);
   const offPath = (x: number, z: number, min: number) => distanceToPath(x, z, path) >= min;
   const clearOfOak = (x: number, z: number, min: number) =>
     Math.hypot(x - landmark.x, z - landmark.z) >= min;
   const den = { ...BEAR_DEN };
-  const clearOfDen = (x: number, z: number, min: number) => Math.hypot(x - den.x, z - den.z) >= min;
+  const clearOfDen = (x: number, z: number, min: number) => Math.hypot(x - den.x, z - den.z) >= min && Math.hypot(x - DOG_DEN.x, z - DOG_DEN.z) >= Math.max(min, 6);
 
   const trees: Tree[] = [];
   // forest ring around the meadow: two staggered rows
@@ -180,7 +194,7 @@ export function generateLevel(seed = 7): Level {
   // groves inside, leaving the spawn, the trail and the oak clear
   const ringCount = trees.length;
   let tries = 0;
-  while (trees.length < ringCount + 42 && tries++ < 4000) {
+  while (trees.length < ringCount + 60 && tries++ < 4000) {
     const a = rng() * Math.PI * 2;
     const d = 9 + Math.sqrt(rng()) * (WORLD_RADIUS - 13);
     const x = Math.cos(a) * d;
@@ -191,7 +205,7 @@ export function generateLevel(seed = 7): Level {
 
   const rocks: Rock[] = [];
   tries = 0;
-  while (rocks.length < 28 && tries++ < 3000) {
+  while (rocks.length < 38 && tries++ < 3000) {
     const a = rng() * Math.PI * 2;
     const d = 6 + Math.sqrt(rng()) * (WORLD_RADIUS - 9);
     const x = Math.cos(a) * d;
@@ -214,11 +228,11 @@ export function generateLevel(seed = 7): Level {
     const x = p.x + (-(q.z - p.z) / len) * off * side;
     const z = p.z + ((q.x - p.x) / len) * off * side;
     if (!farFrom(x, z, bushes, 4) || !farFrom(x, z, trees, 2.5) || !farFrom(x, z, rocks, 2)) continue;
-    if (Math.hypot(x, z) < 5 || !clearOfOak(x, z, 5)) continue;
+    if (Math.hypot(x, z) < 5 || !clearOfOak(x, z, 5) || !clearOfDen(x, z, 4)) continue;
     bushes.push({ x, z, s: 0.8 + rng() * 0.6 });
   }
   tries = 0;
-  while (bushes.length < 34 && tries++ < 2000) {
+  while (bushes.length < 46 && tries++ < 2000) {
     const a = rng() * Math.PI * 2;
     const d = 6 + Math.sqrt(rng()) * (WORLD_RADIUS - 9);
     const x = Math.cos(a) * d;
@@ -230,7 +244,7 @@ export function generateLevel(seed = 7): Level {
 
   const flowers: Flower[] = [];
   tries = 0;
-  while (flowers.length < 260 && tries++ < 1200) {
+  while (flowers.length < 340 && tries++ < 1200) {
     const a = rng() * Math.PI * 2;
     const d = Math.sqrt(rng()) * (WORLD_RADIUS - 2);
     const x = Math.cos(a) * d;
@@ -241,7 +255,7 @@ export function generateLevel(seed = 7): Level {
 
   // acorns: a readable line along the trail, then side discoveries
   const acorns: Acorn[] = [];
-  const first = 6;
+  const first = 9;
   const last = path.length - 4;
   for (let k = 0; k < TRAIL_ACORNS; k++) {
     const i = Math.round(first + ((last - first) * k) / (TRAIL_ACORNS - 1));
@@ -261,12 +275,21 @@ export function generateLevel(seed = 7): Level {
     const d = 5 + Math.sqrt(rng()) * (WORLD_RADIUS - 10);
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
-    if (!farFrom(x, z, trees, 2.8) || !farFrom(x, z, rocks, 2) || !farFrom(x, z, bushes, 1.8)) continue;
+    if (trees.some(t => Math.hypot(t.x-x,t.z-z) < t.r + 1.8) || rocks.some(r => Math.hypot(r.x-x,r.z-z) < r.s * 0.9 + 1.3) || bushes.some(b => Math.hypot(b.x-x,b.z-z) < b.s * 0.9 + 1.1)) continue;
     if (!farFrom(x, z, acorns, 5) || !offPath(x, z, 4.5) || !clearOfOak(x, z, 5) || !clearOfDen(x, z, 4)) continue;
     acorns.push({ id: acorns.length, x, z });
   }
 
-  return { seed, trees, rocks, bushes, flowers, acorns, path, landmark, den };
+  // Keep every type represented, with a seeded shuffle of the finds.
+  const kinds: CollectibleKind[] = biome === "snow" ? ["crystal", "berry", "acorn"] : ["acorn", "berry", "mushroom"];
+  const variety = acorns.map((_, i) => kinds[i % kinds.length]);
+  for (let i = variety.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [variety[i], variety[j]] = [variety[j], variety[i]];
+  }
+  acorns.forEach((a, i) => { a.kind = variety[i]; });
+  if (biome === "snow") trees.forEach(t => { t.kind = 1; });
+  return { seed, biome, trees, rocks, bushes, flowers, acorns, path, landmark, den };
 }
 
 export interface PlayerState {
@@ -400,6 +423,7 @@ export function formatTime(seconds: number): string {
 export type BearMode = "sleeping" | "waking" | "chasing" | "returning";
 
 export interface BearState extends Point {
+  navigation?: Navigation;
   heading: number;
   mode: BearMode;
   /** Seconds spent in the current chase. */
@@ -428,12 +452,15 @@ export function stepBear(
   bear: BearState,
   fox: { x: number; z: number; y: number },
   dt: number,
-  level: Pick<Level, "trees" | "rocks">,
+  level: Pick<Level, "trees" | "rocks"> & Partial<Pick<Level, "landmark">>,
+  home: Point = BEAR_DEN,
+  bodyRadius = 1.5,
 ): { bear: BearState; caught: boolean } {
   const dist = Math.hypot(fox.x - bear.x, fox.z - bear.z);
   let { x, z, heading, mode, chaseTime, wakeTime } = bear;
   let speed = 0;
   let caught = false;
+  let navigation = bear.navigation;
 
   if (mode === "sleeping") {
     if (dist < BEAR_WAKE_RADIUS) {
@@ -456,34 +483,27 @@ export function stepBear(
     return { bear: { x, z, heading, mode, chaseTime, wakeTime, speed }, caught };
   }
 
-  if (mode === "chasing") {
-    chaseTime += dt;
-    heading = turnToward(heading, fox.x, fox.z, x, z, BEAR_TURN_RATE * dt);
-    // full tilt after a fox on the ground; a prowl under one it cannot reach,
-    // so it paces at the rock instead of orbiting it at its turning radius
-    const reachable = fox.y < BEAR_REACH_HEIGHT;
-    speed = reachable || dist > 2.2 ? BEAR_SPEED : 0;
+  const chasing = mode === "chasing";
+  const target = chasing ? fox : home;
+  const targetDistance = Math.hypot(target.x - x, target.z - z);
+  if (!chasing && targetDistance < 0.5) {
+    mode = "sleeping";
+    heading = START_BEAR.heading;
+    navigation = undefined;
+  } else {
+    const nav = navigateAnimal(bear, target, dt, level, bodyRadius, navigation);
+    navigation = nav.navigation;
+    heading = turnToward(heading, nav.point.x, nav.point.z, x, z, BEAR_TURN_RATE * dt);
+    const desired = Math.atan2(nav.point.x - x, nav.point.z - z);
+    const alignment = Math.max(0, Math.cos(desired - heading));
+    const canApproach = !chasing || fox.y < BEAR_REACH_HEIGHT || dist > 2.2;
+    // Brake through tight turns, and stop at a waypoint instead of orbiting it.
+    speed = canApproach ? Math.min((chasing ? BEAR_SPEED : BEAR_HOME_SPEED) * alignment ** 2,
+      Math.hypot(nav.point.x - x, nav.point.z - z) / Math.max(dt, 1e-6)) : 0;
     x += Math.sin(heading) * speed * dt;
     z += Math.cos(heading) * speed * dt;
-    const now = Math.hypot(fox.x - x, fox.z - z);
-    if (now < BEAR_CATCH_RADIUS && fox.y < BEAR_REACH_HEIGHT) {
-      caught = true;
-      mode = "returning";
-    } else if (now > BEAR_GIVE_UP_DISTANCE || chaseTime > BEAR_CHASE_SECONDS) {
-      mode = "returning";
-    }
-  } else {
-    const home = Math.hypot(BEAR_DEN.x - x, BEAR_DEN.z - z);
-    if (home < 0.5) {
-      mode = "sleeping";
-      heading = START_BEAR.heading;
-    } else {
-      heading = turnToward(heading, BEAR_DEN.x, BEAR_DEN.z, x, z, BEAR_TURN_RATE * dt);
-      speed = BEAR_HOME_SPEED;
-      x += Math.sin(heading) * speed * dt;
-      z += Math.cos(heading) * speed * dt;
-    }
   }
+  if (chasing) chaseTime += dt;
 
   // a big animal: wider push-out than the fox
   const pushOut = (ox: number, oz: number, radius: number) => {
@@ -495,13 +515,26 @@ export function stepBear(
       z = oz + (ddz / dd) * radius;
     }
   };
-  for (const t of level.trees) pushOut(t.x, t.z, t.r + 1.5);
-  for (const r of level.rocks) pushOut(r.x, r.z, r.s * 0.9 + 1.2);
+  for (const t of level.trees) pushOut(t.x, t.z, t.r + bodyRadius);
+  for (const r of level.rocks) pushOut(r.x, r.z, r.s * 0.9 + bodyRadius * 0.8);
+  if (level.landmark) pushOut(level.landmark.x, level.landmark.z, LANDMARK_RADIUS + bodyRadius * 0.4);
   const d = Math.hypot(x, z);
-  const max = WORLD_RADIUS - 2;
+  const max = WORLD_RADIUS - 1;
   if (d > max) {
     x *= max / d;
     z *= max / d;
   }
-  return { bear: { x, z, heading, mode, chaseTime, wakeTime, speed }, caught };
+  // Test the final, collision-resolved position: no catches through a tree.
+  if (chasing) {
+    const now = Math.hypot(fox.x - x, fox.z - z);
+    if (now < BEAR_CATCH_RADIUS && fox.y < BEAR_REACH_HEIGHT) {
+      caught = true;
+      mode = "returning";
+      navigation = undefined;
+    } else if (now > BEAR_GIVE_UP_DISTANCE || chaseTime > BEAR_CHASE_SECONDS) {
+      mode = "returning";
+      navigation = undefined;
+    }
+  }
+  return { bear: { x, z, heading, mode, chaseTime, wakeTime, speed, ...(navigation ? { navigation } : {}) }, caught };
 }

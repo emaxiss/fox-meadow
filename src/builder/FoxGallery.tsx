@@ -3,6 +3,7 @@ import { Canvas } from "@react-three/fiber";
 import { ContactShadows, OrbitControls, PerspectiveCamera, View } from "@react-three/drei";
 import { usePartsStore, type SavedFox } from "../state/partsStore";
 import { FoxModel } from "../parts/FoxModel";
+import { foxFraming } from "../parts/framing";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 interface Props {
@@ -31,10 +32,11 @@ function FoxCard({
   onDelete: () => void;
 }) {
   const name = fox.parts.name.trim() || "Unnamed fox";
+  const framing = foxFraming(fox.parts, "full", 1, 34);
   return (
     <li className={`gallery-card${current ? " current" : ""}`} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}>
       <View className="gallery-card-view" aria-label={`${name} in 3D, drag to spin`}>
-        <PerspectiveCamera makeDefault position={[0, 1.6, 6.8]} fov={34} />
+        <PerspectiveCamera makeDefault position={framing.position} fov={34} />
         <ambientLight intensity={0.85} />
         <directionalLight position={[3.5, 6, 4]} intensity={1.35} />
         <directionalLight position={[-4, 3, -3]} intensity={0.5} color="#FFD9B0" />
@@ -50,7 +52,7 @@ function FoxCard({
           enableZoom={false}
           minPolarAngle={1.15}
           maxPolarAngle={1.65}
-          target={[0, 0, 0]}
+          target={framing.target}
         />
       </View>
 

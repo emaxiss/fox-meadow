@@ -1,0 +1,197 @@
+[
+  {
+    "name": "HairTuft",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "EyeWhite.R",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "Iris.R",
+    "before": 64,
+    "after": 0
+  },
+  {
+    "name": "Pupil.R",
+    "before": 64,
+    "after": 0
+  },
+  {
+    "name": "EyeShine.R",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "Eyelid.R",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "Brow.R",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "EyeWhite.L",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "Iris.L",
+    "before": 64,
+    "after": 0
+  },
+  {
+    "name": "Pupil.L",
+    "before": 64,
+    "after": 0
+  },
+  {
+    "name": "EyeShine.L",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "Eyelid.L",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "Brow.L",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "Nose",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "Mouth",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "Chest",
+    "before": 0,
+    "after": 0
+  },
+  {
+    "name": "Paw.FR",
+    "before": 69,
+    "after": 0
+  },
+  {
+    "name": "Body",
+    "before": 465,
+    "after": 0
+  },
+  {
+    "name": "Leg.FR",
+    "before": 183,
+    "after": 0
+  },
+  {
+    "name": "Belly",
+    "before": 124,
+    "after": 0
+  },
+  {
+    "name": "Paw.BR",
+    "before": 74,
+    "after": 0
+  },
+  {
+    "name": "Leg.BR",
+    "before": 182,
+    "after": 0
+  },
+  {
+    "name": "Leg.FL",
+    "before": 194,
+    "after": 0
+  },
+  {
+    "name": "Paw.FL",
+    "before": 71,
+    "after": 0
+  },
+  {
+    "name": "Leg.BL",
+    "before": 187,
+    "after": 0
+  },
+  {
+    "name": "Paw.BL",
+    "before": 73,
+    "after": 0
+  },
+  {
+    "name": "Tail.4",
+    "before": 104,
+    "after": 0
+  },
+  {
+    "name": "Tail.0",
+    "before": 180,
+    "after": 0
+  },
+  {
+    "name": "Tail.1",
+    "before": 210,
+    "after": 0
+  },
+  {
+    "name": "Tail.2",
+    "before": 217,
+    "after": 0
+  },
+  {
+    "name": "Tail.3",
+    "before": 127,
+    "after": 0
+  },
+  {
+    "name": "Head",
+    "before": 276,
+    "after": 0
+  },
+  {
+    "name": "Muzzle",
+    "before": 276,
+    "after": 0
+  },
+  {
+    "name": "Ear.L",
+    "before": 161,
+    "after": 0
+  },
+  {
+    "name": "InnerEar.L",
+    "before": 57,
+    "after": 0
+  },
+  {
+    "name": "EarTip.L",
+    "before": 112,
+    "after": 0
+  },
+  {
+    "name": "Ear.R",
+    "before": 137,
+    "after": 0
+  },
+  {
+    "name": "InnerEar.R",
+    "before": 49,
+    "after": 0
+  },
+  {
+    "name": "EarTip.R",
+    "before": 96,
+    "after": 0
+  }
+]

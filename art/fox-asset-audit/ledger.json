@@ -1,0 +1,742 @@
+{
+  "selectableOptions": 137,
+  "slots": {
+    "hat": [
+      {
+        "id": "none",
+        "label": "None",
+        "reviewed": true
+      },
+      {
+        "id": "party",
+        "label": "Party hat",
+        "reviewed": true
+      },
+      {
+        "id": "tophat",
+        "label": "Top hat",
+        "reviewed": true
+      },
+      {
+        "id": "bow",
+        "label": "Head bow",
+        "reviewed": true
+      }
+    ],
+    "neckwear": [
+      {
+        "id": "none",
+        "label": "None",
+        "reviewed": true
+      },
+      {
+        "id": "bowtie",
+        "label": "Bow tie",
+        "reviewed": true
+      },
+      {
+        "id": "bandana",
+        "label": "Bandana",
+        "reviewed": true
+      }
+    ],
+    "bodyAccessory": [
+      {
+        "id": "none",
+        "label": "None",
+        "reviewed": true
+      },
+      {
+        "id": "backpack",
+        "label": "Backpack",
+        "reviewed": true
+      }
+    ],
+    "accessoryColor": [
+      {
+        "id": "classic",
+        "label": "Classic",
+        "reviewed": true
+      },
+      {
+        "id": "rust",
+        "label": "Rust",
+        "reviewed": true
+      },
+      {
+        "id": "golden",
+        "label": "Golden",
+        "reviewed": true
+      },
+      {
+        "id": "sunshine",
+        "label": "Sunshine",
+        "reviewed": true
+      },
+      {
+        "id": "cherry",
+        "label": "Cherry",
+        "reviewed": true
+      },
+      {
+        "id": "coral",
+        "label": "Coral",
+        "reviewed": true
+      },
+      {
+        "id": "rose",
+        "label": "Rose",
+        "reviewed": true
+      },
+      {
+        "id": "berry",
+        "label": "Berry",
+        "reviewed": true
+      },
+      {
+        "id": "midnight",
+        "label": "Midnight",
+        "reviewed": true
+      },
+      {
+        "id": "ocean",
+        "label": "Ocean",
+        "reviewed": true
+      },
+      {
+        "id": "mint",
+        "label": "Mint",
+        "reviewed": true
+      },
+      {
+        "id": "lime",
+        "label": "Lime",
+        "reviewed": true
+      },
+      {
+        "id": "slate",
+        "label": "Slate",
+        "reviewed": true
+      },
+      {
+        "id": "arctic",
+        "label": "Arctic",
+        "reviewed": true
+      }
+    ],
+    "body": [
+      {
+        "id": "round",
+        "label": "Round",
+        "reviewed": true
+      },
+      {
+        "id": "bean",
+        "label": "Bean",
+        "reviewed": true
+      },
+      {
+        "id": "chunky",
+        "label": "Chunky",
+        "reviewed": true
+      },
+      {
+        "id": "tall",
+        "label": "Tall",
+        "reviewed": true
+      }
+    ],
+    "head": [
+      {
+        "id": "round",
+        "label": "Round",
+        "reviewed": true
+      },
+      {
+        "id": "wedge",
+        "label": "Wedge",
+        "reviewed": true
+      },
+      {
+        "id": "chubby",
+        "label": "Chubby",
+        "reviewed": true
+      },
+      {
+        "id": "heart",
+        "label": "Heart",
+        "reviewed": true
+      }
+    ],
+    "legs": [
+      {
+        "id": "stubby",
+        "label": "Stubby",
+        "reviewed": true
+      },
+      {
+        "id": "long",
+        "label": "Long",
+        "reviewed": true
+      },
+      {
+        "id": "socks",
+        "label": "Socks",
+        "reviewed": true
+      }
+    ],
+    "tail": [
+      {
+        "id": "bushy",
+        "label": "Bushy",
+        "reviewed": true
+      },
+      {
+        "id": "curl",
+        "label": "Curly",
+        "reviewed": true
+      },
+      {
+        "id": "thin",
+        "label": "Wispy",
+        "reviewed": true
+      },
+      {
+        "id": "stub",
+        "label": "Puff",
+        "reviewed": true
+      }
+    ],
+    "fur": [
+      {
+        "id": "fluffy",
+        "label": "Fluffy",
+        "reviewed": true
+      },
+      {
+        "id": "smooth",
+        "label": "Smooth",
+        "reviewed": true
+      }
+    ],
+    "ears": [
+      {
+        "id": "pointy",
+        "label": "Pointy",
+        "reviewed": true
+      },
+      {
+        "id": "big",
+        "label": "Big",
+        "reviewed": true
+      },
+      {
+        "id": "round",
+        "label": "Round",
+        "reviewed": true
+      },
+      {
+        "id": "folded",
+        "label": "Folded",
+        "reviewed": true
+      }
+    ],
+    "mouth": [
+      {
+        "id": "smile",
+        "label": "Smile",
+        "reviewed": true
+      },
+      {
+        "id": "open",
+        "label": "Laugh",
+        "reviewed": true
+      },
+      {
+        "id": "tongue",
+        "label": "Tongue",
+        "reviewed": true
+      },
+      {
+        "id": "cat",
+        "label": "Kitty",
+        "reviewed": true
+      }
+    ],
+    "nose": [
+      {
+        "id": "button",
+        "label": "Button",
+        "reviewed": true
+      },
+      {
+        "id": "triangle",
+        "label": "Triangle",
+        "reviewed": true
+      },
+      {
+        "id": "heart",
+        "label": "Heart",
+        "reviewed": true
+      },
+      {
+        "id": "big",
+        "label": "Boop",
+        "reviewed": true
+      }
+    ],
+    "furColor": [
+      {
+        "id": "classic",
+        "label": "Classic",
+        "reviewed": true
+      },
+      {
+        "id": "rust",
+        "label": "Rust",
+        "reviewed": true
+      },
+      {
+        "id": "golden",
+        "label": "Golden",
+        "reviewed": true
+      },
+      {
+        "id": "sunshine",
+        "label": "Sunshine",
+        "reviewed": true
+      },
+      {
+        "id": "cherry",
+        "label": "Cherry",
+        "reviewed": true
+      },
+      {
+        "id": "coral",
+        "label": "Coral",
+        "reviewed": true
+      },
+      {
+        "id": "rose",
+        "label": "Rose",
+        "reviewed": true
+      },
+      {
+        "id": "berry",
+        "label": "Berry",
+        "reviewed": true
+      },
+      {
+        "id": "midnight",
+        "label": "Midnight",
+        "reviewed": true
+      },
+      {
+        "id": "ocean",
+        "label": "Ocean",
+        "reviewed": true
+      },
+      {
+        "id": "mint",
+        "label": "Mint",
+        "reviewed": true
+      },
+      {
+        "id": "lime",
+        "label": "Lime",
+        "reviewed": true
+      },
+      {
+        "id": "slate",
+        "label": "Slate",
+        "reviewed": true
+      },
+      {
+        "id": "arctic",
+        "label": "Arctic",
+        "reviewed": true
+      }
+    ],
+    "bellyColor": [
+      {
+        "id": "cream",
+        "label": "Cream",
+        "reviewed": true
+      },
+      {
+        "id": "snow",
+        "label": "Snow",
+        "reviewed": true
+      },
+      {
+        "id": "peach",
+        "label": "Peach",
+        "reviewed": true
+      },
+      {
+        "id": "smoke",
+        "label": "Smoke",
+        "reviewed": true
+      }
+    ],
+    "eyeColor": [
+      {
+        "id": "cocoa",
+        "label": "Cocoa",
+        "reviewed": true
+      },
+      {
+        "id": "amber",
+        "label": "Amber",
+        "reviewed": true
+      },
+      {
+        "id": "forest",
+        "label": "Forest",
+        "reviewed": true
+      },
+      {
+        "id": "sky",
+        "label": "Sky",
+        "reviewed": true
+      },
+      {
+        "id": "violet",
+        "label": "Violet",
+        "reviewed": true
+      }
+    ],
+    "tailColor": [
+      {
+        "id": "match",
+        "label": "Match fur",
+        "reviewed": true
+      },
+      {
+        "id": "classic",
+        "label": "Classic",
+        "reviewed": true
+      },
+      {
+        "id": "rust",
+        "label": "Rust",
+        "reviewed": true
+      },
+      {
+        "id": "golden",
+        "label": "Golden",
+        "reviewed": true
+      },
+      {
+        "id": "sunshine",
+        "label": "Sunshine",
+        "reviewed": true
+      },
+      {
+        "id": "cherry",
+        "label": "Cherry",
+        "reviewed": true
+      },
+      {
+        "id": "coral",
+        "label": "Coral",
+        "reviewed": true
+      },
+      {
+        "id": "rose",
+        "label": "Rose",
+        "reviewed": true
+      },
+      {
+        "id": "berry",
+        "label": "Berry",
+        "reviewed": true
+      },
+      {
+        "id": "midnight",
+        "label": "Midnight",
+        "reviewed": true
+      },
+      {
+        "id": "ocean",
+        "label": "Ocean",
+        "reviewed": true
+      },
+      {
+        "id": "mint",
+        "label": "Mint",
+        "reviewed": true
+      },
+      {
+        "id": "lime",
+        "label": "Lime",
+        "reviewed": true
+      },
+      {
+        "id": "slate",
+        "label": "Slate",
+        "reviewed": true
+      },
+      {
+        "id": "arctic",
+        "label": "Arctic",
+        "reviewed": true
+      }
+    ],
+    "earColor": [
+      {
+        "id": "match",
+        "label": "Match fur",
+        "reviewed": true
+      },
+      {
+        "id": "classic",
+        "label": "Classic",
+        "reviewed": true
+      },
+      {
+        "id": "rust",
+        "label": "Rust",
+        "reviewed": true
+      },
+      {
+        "id": "golden",
+        "label": "Golden",
+        "reviewed": true
+      },
+      {
+        "id": "sunshine",
+        "label": "Sunshine",
+        "reviewed": true
+      },
+      {
+        "id": "cherry",
+        "label": "Cherry",
+        "reviewed": true
+      },
+      {
+        "id": "coral",
+        "label": "Coral",
+        "reviewed": true
+      },
+      {
+        "id": "rose",
+        "label": "Rose",
+        "reviewed": true
+      },
+      {
+        "id": "berry",
+        "label": "Berry",
+        "reviewed": true
+      },
+      {
+        "id": "midnight",
+        "label": "Midnight",
+        "reviewed": true
+      },
+      {
+        "id": "ocean",
+        "label": "Ocean",
+        "reviewed": true
+      },
+      {
+        "id": "mint",
+        "label": "Mint",
+        "reviewed": true
+      },
+      {
+        "id": "lime",
+        "label": "Lime",
+        "reviewed": true
+      },
+      {
+        "id": "slate",
+        "label": "Slate",
+        "reviewed": true
+      },
+      {
+        "id": "arctic",
+        "label": "Arctic",
+        "reviewed": true
+      }
+    ],
+    "pawColor": [
+      {
+        "id": "match",
+        "label": "Match fur",
+        "reviewed": true
+      },
+      {
+        "id": "cocoa",
+        "label": "Cocoa",
+        "reviewed": true
+      },
+      {
+        "id": "ink",
+        "label": "Ink",
+        "reviewed": true
+      },
+      {
+        "id": "snow",
+        "label": "Snow",
+        "reviewed": true
+      },
+      {
+        "id": "cream",
+        "label": "Cream",
+        "reviewed": true
+      },
+      {
+        "id": "rust",
+        "label": "Rust",
+        "reviewed": true
+      },
+      {
+        "id": "rose",
+        "label": "Rose",
+        "reviewed": true
+      },
+      {
+        "id": "midnight",
+        "label": "Midnight",
+        "reviewed": true
+      },
+      {
+        "id": "mint",
+        "label": "Mint",
+        "reviewed": true
+      },
+      {
+        "id": "sunshine",
+        "label": "Sunshine",
+        "reviewed": true
+      }
+    ],
+    "blushColor": [
+      {
+        "id": "peach",
+        "label": "Peach",
+        "reviewed": true
+      },
+      {
+        "id": "rose",
+        "label": "Rose",
+        "reviewed": true
+      },
+      {
+        "id": "berry",
+        "label": "Berry",
+        "reviewed": true
+      },
+      {
+        "id": "coral",
+        "label": "Coral",
+        "reviewed": true
+      },
+      {
+        "id": "plum",
+        "label": "Plum",
+        "reviewed": true
+      },
+      {
+        "id": "sky",
+        "label": "Sky",
+        "reviewed": true
+      },
+      {
+        "id": "mint",
+        "label": "Mint",
+        "reviewed": true
+      },
+      {
+        "id": "none",
+        "label": "None",
+        "reviewed": true
+      }
+    ],
+    "blush": [
+      {
+        "id": "round",
+        "label": "Round",
+        "reviewed": true
+      },
+      {
+        "id": "oval",
+        "label": "Oval",
+        "reviewed": true
+      },
+      {
+        "id": "wide",
+        "label": "Wide",
+        "reviewed": true
+      },
+      {
+        "id": "heart",
+        "label": "Heart",
+        "reviewed": true
+      },
+      {
+        "id": "star",
+        "label": "Star",
+        "reviewed": true
+      },
+      {
+        "id": "stripes",
+        "label": "Stripes",
+        "reviewed": true
+      }
+    ],
+    "eyes": [
+      {
+        "id": "round",
+        "label": "Round",
+        "reviewed": true
+      },
+      {
+        "id": "happy",
+        "label": "Happy",
+        "reviewed": true
+      },
+      {
+        "id": "sparkle",
+        "label": "Sparkle",
+        "reviewed": true
+      },
+      {
+        "id": "sleepy",
+        "label": "Sleepy",
+        "reviewed": true
+      },
+      {
+        "id": "angry",
+        "label": "Angry",
+        "reviewed": true
+      },
+      {
+        "id": "sad",
+        "label": "Sad",
+        "reviewed": true
+      },
+      {
+        "id": "surprised",
+        "label": "Surprised",
+        "reviewed": true
+      },
+      {
+        "id": "wink",
+        "label": "Wink",
+        "reviewed": true
+      }
+    ]
+  },
+  "mixedCases": 32,
+  "views": [
+    "front",
+    "three-quarter",
+    "side",
+    "rear",
+    "SVG picker",
+    "canvas runner"
+  ],
+  "browserErrors": []
+}

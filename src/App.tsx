@@ -4,7 +4,7 @@ import { Settings } from "./lobby/Settings";
 import { PartsBuilder } from "./builder/PartsBuilder";
 import { FoxGallery } from "./builder/FoxGallery";
 import { RunnerGame } from "./runner/RunnerGame";
-import { MeadowGame } from "./world/MeadowGame";
+import { ExploreWorlds } from "./world/ExploreWorlds";
 import { usePartsStore } from "./state/partsStore";
 import "./ui/styles.css";
 
@@ -36,7 +36,7 @@ export default function App() {
     );
   }
   if (screen === "meadow") {
-    return <MeadowGame parts={parts} onExit={home} />;
+    return <ExploreWorlds parts={parts} onExit={home} />;
   }
   if (screen === "settings") {
     return <Settings onBack={home} />;

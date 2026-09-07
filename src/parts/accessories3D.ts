@@ -52,7 +52,7 @@ export function attachAccessories(nodes: Map<string, THREE.Object3D>, parts: Fox
   const hat = mount("Head", parts.hat);
   if (hat) {
     const c = hat.box.getCenter(new THREE.Vector3());
-    hat.group.position.set(c.x, c.y, hat.box.max.z - 0.018);
+    hat.group.position.set(c.x, c.y - 0.015, hat.box.max.z - 0.018);
     if (parts.hat === "party") {
       const cone = mesh(hat.group, new THREE.ConeGeometry(0.11, 0.23, 32), "main", [0, 0, 0.115]);
       cone.rotation.x = Math.PI / 2;
@@ -62,7 +62,7 @@ export function attachAccessories(nodes: Map<string, THREE.Object3D>, parts: Fox
         ball(hat.group, "trim", [x, -0.11 * (1 - z / 0.23), z], [0.013, 0.009, 0.013]);
       }
     } else if (parts.hat === "tophat") {
-      cylinder(hat.group, 0.16, 0.025, 0, "main");
+      cylinder(hat.group, 0.13, 0.025, 0, "main");
       cylinder(hat.group, 0.1, 0.18, 0.1, "main");
       cylinder(hat.group, 0.102, 0.038, 0.042, "trim");
     } else if (parts.hat === "bow") {
@@ -75,6 +75,8 @@ export function attachAccessories(nodes: Map<string, THREE.Object3D>, parts: Fox
   const neck = mount("Body", parts.neckwear, "Chest");
   if (neck) {
     neck.group.position.set(0, neck.box.min.y - 0.018, neck.box.max.z - 0.045);
+    const ribbon = mesh(neck.group, new THREE.TorusGeometry(0.11, 0.009, 8, 32), "main", [0, 0.085, 0], [1, 0.8, 1]);
+    ribbon.name = "Neck ribbon";
     if (parts.neckwear === "bowtie") bow(neck.group);
     if (parts.neckwear === "bandana") {
       const shape = new THREE.Shape();
@@ -89,7 +91,14 @@ export function attachAccessories(nodes: Map<string, THREE.Object3D>, parts: Fox
   const pack = mount("Body", parts.bodyAccessory);
   if (pack) {
     const c = pack.box.getCenter(new THREE.Vector3());
-    pack.group.position.set(c.x, c.y + 0.075, pack.box.max.z - 0.14);
+    const y = c.y + 0.075;
+    const body = nodes.get("Body") as THREE.Mesh;
+    body.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster(new THREE.Vector3(c.x, y, pack.box.max.z + 1), new THREE.Vector3(0, 0, -1));
+    // Raycast in the baked local frame; the loaded model has a rotated parent.
+    const surface = new THREE.Mesh(body.geometry, body.material);
+    const z = ray.intersectObject(surface, false)[0]?.point.z ?? c.z;
+    pack.group.position.set(c.x, y, z + 0.04);
     // Two straps hug the back and remain visible beside the bag.
     for (const y of [-0.085, 0.085]) {
       const strap = mesh(pack.group, new THREE.TorusGeometry(0.145, 0.012, 8, 32, Math.PI), "shade", [0, y, -0.025]);

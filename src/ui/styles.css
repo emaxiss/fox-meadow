@@ -1602,3 +1602,46 @@ html, body, #root {
   .module-tabs { gap: 2px; }
   .module-tab { padding: 8px 10px; font-size: 15px; }
 }
+
+/* World selection */
+.world-picker { max-width: 1040px; margin: auto; padding: 32px 24px 48px; }
+.world-eyebrow { margin: 42px 0 8px; color: #697556; text-transform: uppercase; letter-spacing: .15em; font-size: 12px; font-weight: 800; }
+.world-picker h1 { font-size: clamp(30px, 5vw, 48px); margin: 0 0 14px; }
+.world-intro, .world-footnote { color: #687065; line-height: 1.6; }
+.world-options { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 30px 0; }
+.world-option { display: flex; flex-direction: column; gap: 18px; text-align: left; padding: 28px; border: 1px solid #c9d6b7; border-radius: 26px; background: #edf3e5; color: #31462e; font: inherit; cursor: pointer; transition: transform .2s, box-shadow .2s; }
+.world-option:hover { transform: translateY(-4px); box-shadow: 0 14px 35px #31462e18; }
+.world-option:focus-visible { outline: 3px solid #5981a1; outline-offset: 5px; }
+.world-snow { background: #eaf3f9; border-color: #c5dce8; color: #304f66; }
+.world-illustration { display: grid; place-items: center; min-height: 135px; font-size: clamp(42px, 6vw, 64px); letter-spacing: 5px; border-radius: 16px; background: linear-gradient(#d1e7b8, #e4eecf); }
+.world-snow .world-illustration { background: linear-gradient(#c9e0ef, #fafdff); }
+.world-number { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; }
+.world-option strong { font-size: 29px; }
+.world-option > span { line-height: 1.55; }
+.world-finds { font-size: 13px; font-weight: 700; }
+.world-enter { margin-top: auto; padding-top: 12px; font-weight: 800; }
+.world-footnote { text-align: center; font-size: 13px; }
+.meadow-find-types { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 8px; font-size: 11px; color: #596553; }
+.biome-snow .meadow-progress-fill { background: #4e9abd; }
+@media (max-width: 600px) {
+  .world-picker { padding: 20px 18px; }
+  .world-eyebrow { margin-top: 25px; }
+  .world-options { grid-template-columns: 1fr; gap: 18px; }
+  .world-option { padding: 22px; gap: 12px; }
+  .world-illustration { min-height: 90px; }
+}
+
+.biome-snow .meadow-title { background: #427b9a; }
+@media (max-width: 640px) {
+  .meadow { max-width: 100%; padding: 12px 10px; gap: 10px; }
+  .meadow .runner-header { gap: 8px; }
+  .meadow .runner-header h1 { font-size: 20px; }
+  .meadow .runner-header .back-btn { padding: 9px 12px; }
+  .meadow-frame { height: calc(100svh - 100px); min-height: 340px; max-height: none; aspect-ratio: auto; }
+  .meadow-hud { grid-template-columns: 1fr; padding: 10px; }
+  .meadow-card { min-width: 0; max-width: 280px; justify-self: start; padding: 10px 12px; }
+  .meadow-find-types { font-size: 10px; gap: 3px 8px; }
+  .meadow-alert, .meadow-toast { grid-column: 1; font-size: 12px; max-width: 100%; }
+  .meadow-keys .meadow-chip:not(.meadow-chip-touch) { display: none; }
+  .meadow-chip-touch { font-size: 10px; }
+}

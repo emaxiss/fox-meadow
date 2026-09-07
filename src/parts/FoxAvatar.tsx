@@ -430,6 +430,16 @@ function Mouth({ style }: { style: string }) {
           strokeLinecap="round"
         />
       );
+    case "frown":
+      return (
+        <path
+          d="M148,159 Q160,146 172,159"
+          fill="none"
+          stroke={INK}
+          strokeWidth="4.5"
+          strokeLinecap="round"
+        />
+      );
     default: // smile
       return (
         <path

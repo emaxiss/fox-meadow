@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FoxParts } from "../parts/parts";
 import { MEADOW_TUNE, ensureAudio, isMeadowMusicOn, music, setMeadowMusicOn } from "../runner/sound";
+import type { DogMode } from "./dog";
 import { WorldScene } from "./WorldScene";
 import { createControls, orbitBy, useControls, zoomBy } from "./input";
-import { ACORN_COUNT, formatTime, generateLevel, type BearMode } from "./world";
+import { COLLECTIBLE_NAMES, WORLD_NAMES, formatTime, generateLevel, type BearMode, type Biome, type CollectibleKind } from "./world";
 
 /**
- * The explore game: wander the meadow with the saved fox and collect every
- * acorn. Keyboard (WASD / arrows, Shift to run) or drag anywhere on the view
+ * The explore game: wander either biome with the saved fox and collect every
+ * treasure. Keyboard (WASD / arrows, Shift to run) or drag anywhere on the view
  * to steer on touch. The 2D runner is a separate game and untouched.
  */
 
@@ -20,18 +21,24 @@ interface StickView {
   dy: number;
 }
 
-export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => void }) {
-  const level = useMemo(() => generateLevel(7), []);
+export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxParts; biome?: Biome; onExit: () => void }) {
+  const [seed, setSeed] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0]);
+  const level = useMemo(() => generateLevel(seed, biome), [seed, biome]);
+  const total = level.acorns.length;
+  const kinds = [...new Set(level.acorns.map(a => a.kind!))].sort() as CollectibleKind[];
+  const bearIcon = biome === "snow" ? "🐻‍❄️" : "🐻";
   const controls = useRef(createControls());
   useControls(controls);
   const collected = useRef(new Set<number>());
   const [count, setCount] = useState(0);
+  const [foundIds, setFoundIds] = useState<ReadonlySet<number>>(() => new Set());
   const [done, setDone] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [stick, setStick] = useState<StickView | null>(null);
   const [looking, setLooking] = useState(false);
   const [musicOn, setMusic] = useState(isMeadowMusicOn);
   const [bearMode, setBearMode] = useState<BearMode>("sleeping");
+  const [dogMode, setDogMode] = useState<DogMode>("sleeping");
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef(0);
   const startAt = useRef(0);
@@ -44,6 +51,10 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
   const dragged = useRef(false);
 
   const foxName = parts.name.trim() || "Your fox";
+  const animalAlert = bearMode === "chasing" ? `${bearIcon} Run! Get on a rock!`
+    : dogMode === "chasing" ? "🐶 The dog is chasing! Run or climb a rock!"
+    : bearMode === "waking" ? `${bearIcon} Uh oh... it is waking up!`
+    : dogMode === "waking" ? "🐶 Too close! Give the dog some space!" : null;
 
   useEffect(() => {
     startAt.current = performance.now();
@@ -91,21 +102,35 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     else music.stop();
   }
 
-  const onPickup = useCallback((n: number) => setCount(n), []);
+  const onPickup = useCallback((n: number) => { setCount(n); setFoundIds(new Set(collected.current)); }, []);
   const onBear = useCallback((mode: BearMode) => setBearMode(mode), []);
-  const onCaught = useCallback(() => {
-    setToast("🐻 The bear got you! Back to the start");
+  const onDog = useCallback((mode: DogMode) => setDogMode(mode), []);
+  const onCaught = useCallback((animal: "bear" | "dog") => {
+    setToast(animal === "dog" ? "🐶 The dog caught you! Back to the start" : `${bearIcon} The ${biome === "snow" ? "polar bear" : "bear"} got you! Back to the start`);
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 2400);
-  }, []);
+  }, [bearIcon, biome]);
   const onComplete = useCallback(() => {
     setElapsed((performance.now() - startAt.current) / 1000);
     setDone(true);
   }, []);
 
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
   function restart() {
+    setSeed(s => (s + 1) >>> 0);
+    Object.assign(controls.current, createControls());
+    setBearMode("sleeping");
+    setDogMode("sleeping");
+    window.clearTimeout(toastTimer.current);
+    setToast(null);
+    setStick(null);
+    setLooking(false);
+    movePointer.current = null;
+    lookPointer.current = null;
     collected.current = new Set();
     setCount(0);
+    setFoundIds(new Set());
     setDone(false);
     startAt.current = performance.now();
     setElapsed(0);
@@ -177,13 +202,13 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     if (!dragged.current && performance.now() - pressedAt.current < 250) controls.current.jumpQueued = true;
   }
 
-  const pct = Math.round((count / ACORN_COUNT) * 100);
+  const pct = Math.round((count / total) * 100);
 
   return (
-    <main className="meadow">
+    <main className={`meadow biome-${biome}`}>
       <header className="runner-header">
         <button type="button" className="back-btn" onClick={onExit}>
-          ← Back
+          ← Worlds
         </button>
         <h1>{foxName} explores</h1>
         <span className="runner-best" aria-label="Time">
@@ -210,6 +235,7 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
         onPointerCancel={onPointerUp}
       >
         <WorldScene
+          key={seed}
           parts={parts}
           level={level}
           controls={controls}
@@ -218,29 +244,26 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
           onPickup={onPickup}
           onComplete={onComplete}
           onBear={onBear}
+          onDog={onDog}
           onCaught={onCaught}
         />
 
         <div className="meadow-hud" aria-live="polite">
           <div className="meadow-card">
-            <span className="meadow-card-label">Meadow discoveries</span>
+            <span className="meadow-card-label">{biome === "snow" ? "Winter discoveries" : "Meadow discoveries"}</span>
             <span className="meadow-card-value">
-              Acorns <b>{count}</b> / {ACORN_COUNT}
+              Finds <b>{count}</b> / {total}
             </span>
-            <div className="meadow-progress" role="progressbar" aria-valuenow={count} aria-valuemin={0} aria-valuemax={ACORN_COUNT}>
+            <div className="meadow-progress" role="progressbar" aria-valuenow={count} aria-valuemin={0} aria-valuemax={total}>
               <div className="meadow-progress-fill" style={{ transform: `scaleX(${pct / 100})` }} />
             </div>
+            <div className="meadow-find-types">{kinds.map(kind => <span key={kind}>
+              {COLLECTIBLE_NAMES[kind]} {level.acorns.filter(a => a.kind === kind && foundIds.has(a.id)).length}/{level.acorns.filter(a => a.kind === kind).length}
+            </span>)}</div>
           </div>
-          <span className="meadow-chip meadow-title">The Meadow · Morning</span>
-          {bearMode === "waking" && (
-            <span className="meadow-chip meadow-alert" role="status">
-              🐻 Uh oh... it is waking up!
-            </span>
-          )}
-          {bearMode === "chasing" && (
-            <span className="meadow-chip meadow-alert" role="status">
-              🐻 Run! Get on a rock!
-            </span>
+          <span className="meadow-chip meadow-title">{WORLD_NAMES[biome]} · {biome === "snow" ? "Soft snowfall" : "Morning"}</span>
+          {animalAlert && (
+            <span className="meadow-chip meadow-alert" role="status">{animalAlert}</span>
           )}
           {toast && (
             <span className="meadow-chip meadow-toast" role="status">
@@ -273,15 +296,15 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
         {done && (
           <div className="runner-overlay">
             <p className="runner-result" role="status">
-              All {ACORN_COUNT} acorns found!
+              All {total} treasures found!
             </p>
             <p className="runner-hint">in {formatTime(elapsed)}</p>
             <div className="meadow-overlay-actions">
               <button type="button" className="save-btn" onClick={restart}>
-                Explore again
+                Explore a new layout
               </button>
               <button type="button" className="back-btn" onClick={onExit}>
-                Back to builder
+                Choose another world
               </button>
             </div>
           </div>

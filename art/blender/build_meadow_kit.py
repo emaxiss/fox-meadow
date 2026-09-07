@@ -278,6 +278,65 @@ leg = [
 blob(leg, "Bear_Leg", MAT["bearFur"], voxel=0.06, smooth=3, ratio=0.4)
 
 
+# ---------- dog ----------
+# Same face anchors and hip layout as the bear, with a slimmer puppy sculpt.
+# The app scales this character to 70% of the bear and shares its pose system.
+MAT["dogFur"] = material("dogFur", "#D59B5B")
+MAT["dogCream"] = material("dogCream", "#FFF0D5")
+MAT["dogBrown"] = material("dogBrown", "#71452E")
+MAT["dogCollar"] = material("dogCollar", "#3DABA4")
+body = [sphere((0, 0, 1.18), 0.8, (0.85, 1.45, 0.8)),
+        sphere((0, -0.7, 1.4), 0.48, (1, 1, 1.25)),
+        sphere((0, -1.08, 1.65), 0.60, (1, 1, 1.05))]
+blob(body, "Dog_Body", MAT["dogFur"], voxel=0.07, smooth=4, ratio=0.5)
+blob([sphere((sign * 0.57, -1.03, 1.53), 0.23, (0.95, 1.05, 1.95)) for sign in [-1, 1]],
+     "Dog_Ears", MAT["dogBrown"], voxel=0.045, smooth=3, ratio=0.5)
+finish(join([sphere((0, -1.65, 1.46), 0.3, (1.05, 1.1, 0.8)),
+             sphere((0, -0.86, 1.05), 0.3, (1.1, 0.4, 1.25))], "Dog_Snout"), MAT["dogCream"])
+finish(join([sphere((0, -1.96, 1.54), 0.12, (1.2, 0.8, 0.8))], "Dog_Nose"), MAT["bearDark"])
+for name, radius, scale, mat in [("Eye", 0.09, (1, 1.15, 0.7), "bearDark"),
+                                 ("Brow", 0.1, (1.5, 0.55, 0.45), "bearDark"),
+                                 ("Mouth", 0.1, (1.5, 0.6, 1), "bearMouth")]:
+    finish(join([sphere((0, 0, 0), radius, scale)], "Dog_" + name), MAT[mat])
+blob([sphere((0, 0, 0), 0.25), cylinder((0, 0, -0.44), 0.19, 0.88, 12), sphere((0, -0.08, -0.8), 0.24, (1, 1.3, 0.65))],
+     "Dog_Leg", MAT["dogFur"], voxel=0.045, smooth=3, ratio=0.5)
+# Collar follows the neck, with a small gold tag at the front.
+bpy.ops.mesh.primitive_torus_add(major_radius=0.52, minor_radius=0.065, major_segments=32, minor_segments=10,
+                               location=(0, -0.83, 1.27))
+finish(active(), MAT["dogCollar"]).name = "Dog_Collar"
+finish(join([sphere((0, -1.36, 1.18), 0.10, (0.8, 0.3, 1))], "Dog_Tag"), MAT["nut"])
+# Tail origin at its base; runtime adds the base position and a gentle wag.
+blob([sphere((0, i * 0.105, i * 0.115), 0.16 - i * 0.012) for i in range(7)],
+     "Dog_Tail", MAT["dogBrown"], voxel=0.04, smooth=3, ratio=0.5)
+
+
+# ---------- winter bear and varied discoveries ----------
+# Reuse the bear's rig anchors so all wake/chase poses stay aligned.
+polar_fur = material("polarFur", "#F6F2DF")
+polar_snout = material("polarSnout", "#DBE4E5")
+for part in ["Body", "Snout", "Nose", "Leg", "Eye", "Brow", "Mouth"]:
+    source = bpy.data.objects["Bear_" + part]
+    obj = source.copy()
+    obj.data = source.data.copy()
+    obj.name = "Polar_" + part
+    bpy.context.collection.objects.link(obj)
+    if part in ["Body", "Leg", "Snout"]:
+        obj.data.materials.clear()
+        obj.data.materials.append(polar_snout if part == "Snout" else polar_fur)
+
+berry = material("berry", "#D94168")
+leaf = material("berryLeaf", "#467C46")
+cream = material("mushroomStem", "#FFF0CB")
+red = material("mushroomCap", "#DB6A42")
+ice = material("iceCrystal", "#40BCE3")
+ice_light = material("iceLight", "#AAF5FF")
+finish(join([sphere((x,y,z), .24) for x,y,z in [(-.17,0,.28),(.17,0,.28),(0,-.15,.52)]], "Berry_Nut"), berry)
+finish(join([sphere((-.14,0,.77), .22, (1,.35,.3)), sphere((.14,0,.77), .22, (1,.35,.3))], "Berry_Cap"), leaf)
+finish(join([cylinder((0,0,.27), .15, .54, 12)], "Mushroom_Nut"), cream)
+finish(join([sphere((0,0,.6), .43, (1,1,.48))], "Mushroom_Cap"), red)
+finish(join([cone((0,0,.46), .3, 0, .92, 6)], "Crystal_Nut"), ice)
+finish(join([cone((-.26,0,.26), .17, 0, .52, 5), cone((.24,0,.2), .15, 0, .4, 5)], "Crystal_Cap"), ice_light)
+
 # ---------- export ----------
 
 for o in bpy.data.objects:

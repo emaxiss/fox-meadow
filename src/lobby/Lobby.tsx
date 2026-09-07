@@ -110,7 +110,7 @@ export function Lobby({ onPlay, onExplore, onCustomize, onGallery, onSettings }:
             </span>
             <span className="tile-text">
               <span className="tile-title">Explore</span>
-              <span className="tile-sub">Wander the meadow, find every acorn</span>
+              <span className="tile-sub">Meadow or snow? Discover two worlds</span>
             </span>
           </button>
           <button type="button" className="tile tile-small tile-customize" onClick={onCustomize} style={{ animationDelay: "180ms" }}>

@@ -60,6 +60,7 @@ export const MOUTH_STYLES: PartOption[] = [
   { id: "open", label: "Laugh" },
   { id: "tongue", label: "Tongue" },
   { id: "cat", label: "Kitty" },
+  { id: "frown", label: "Grumpy" },
 ];
 
 export const NOSE_STYLES: PartOption[] = [

@@ -355,18 +355,27 @@ export function drawFox(ctx: CanvasRenderingContext2D, parts: FoxParts, pose: Fo
   ctx.ellipse(26, -8, 17, 10.5, 0.1, 0, Math.PI * 2);
   ctx.fill();
   drawNose(ctx, parts.nose, 40, -12);
-  // smile
+  // Every mouth option remains visible in the runner's side view.
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.arc(31, -7, 6, Math.PI * 0.1, Math.PI * 0.7);
-  ctx.stroke();
-  if (parts.mouth === "tongue") {
-    ctx.fillStyle = "#FF8E7E";
-    ctx.beginPath();
-    ctx.ellipse(31, 0, 3.5, 4.5, 0, 0, Math.PI * 2);
+  if (parts.mouth === "open") {
+    ctx.fillStyle = "#3B1418";
+    ctx.ellipse(31, -3, 6.5, 5, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = "#FF8E7E";
+    ctx.beginPath(); ctx.ellipse(31, -0.5, 4, 1.8, 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    if (parts.mouth === "cat") {
+      ctx.moveTo(24, -4); ctx.quadraticCurveTo(27, 3, 31, -3); ctx.quadraticCurveTo(34, 3, 38, -5);
+    } else if (parts.mouth === "frown") ctx.arc(31, 1, 6, Math.PI * 1.2, Math.PI * 1.8);
+    else ctx.arc(31, -7, 6, Math.PI * 0.1, Math.PI * 0.7);
+    ctx.stroke();
+    if (parts.mouth === "tongue") {
+      ctx.fillStyle = "#FF8E7E";
+      ctx.beginPath(); ctx.ellipse(31, 0, 3.5, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+    }
   }
   // blush
   if (p.blush) {

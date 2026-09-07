@@ -1,7 +1,7 @@
 # Create Your Own Fox
 
 Build a fox in a 3D avatar maker, then take it into two games: an endless
-runner and a 3D meadow to explore. Your foxes and their best runs are
+runner and two 3D worlds to explore. Your foxes and their best runs are
 remembered next time you open the page.
 
 No backend, no login, no install. Open the URL and play. Works on desktop,
@@ -38,11 +38,17 @@ rocks, stumps, bushes, logs, dug holes and sleeping dogs across four scenes.
 
 ![Mid-jump over a log](docs/images/runner-jump.png)
 
-**A meadow.** The same 3D fox, walking and running through a woodland clearing
-with a sandy trail, groves, an old oak, and 24 acorns to find. Scenery is a
-kit modelled in Blender; the fox trots with a procedural gait.
+**Two worlds.** Choose the expanded Meadow or Snowfall Valley from Explore.
+Both have a 58-unit radius (about 59% more area than the original meadow),
+long winding trails, groves and 36 collectible treasures. Every new visit and
+replay gets fresh, seeded scenery and item placement. The meadow has acorns,
+berries and mushrooms; the winter world has crystals, berries and acorns.
+Snow-covered pines, gentle snowfall and a polar bear give winter its own look.
+Scenery and all collectible/animal meshes are modelled in Blender.
 
 ![Exploring the meadow](docs/images/meadow.png)
+
+![Snowfall Valley](docs/images/snowfall-valley.png)
 
 ## How to play
 
@@ -86,10 +92,11 @@ Lunging forward in the air buys distance.
 **Sound** is synthesised in the browser, so nothing is downloaded. Effects are
 always on; music is opt-in via the note button and off by default.
 
-### Meadow
+### Explore: Meadow and Snowfall Valley
 
-Follow the sandy trail from the spawn to the old oak; acorns line the trail and
-a few more are hidden off it. The keys move the fox and the mouse moves the
+Choose a world, then follow its trail to the landmark tree. Half the treasures
+line the trail and half are scattered through the wider clearing. The HUD
+tracks each kind; find all 36 to finish, then try a new layout or another world. The keys move the fox and the mouse moves the
 camera, the usual third-person split: drag to orbit round the fox, scroll to
 zoom. Moving is always relative to what you see, and when you leave the mouse
 alone the camera eases back behind the fox as it runs.
@@ -112,11 +119,28 @@ shut, snoring. Bump it and it startles awake, gets to its feet, looks about,
 then scowls and charges. That moment or two is your head start: it is faster
 than a walking fox and slower than a running one, so run. Jump onto a rock and
 it cannot reach you; it prowls underneath, then gives up and lumbers home to
-sleep. If it catches you, you are bonked back to the start (the acorns you
+sleep. If it catches you, you are bonked back to the start (the treasures you
 found stay found).
 
 ![The bear asleep](docs/images/bear-asleep.png)
 ![The bear charging](docs/images/bear.png)
+
+**The dog.** A floppy-eared dog naps in its own clearing off the early trail,
+then gets up for a gentle walk before returning to sleep. It leaves you alone
+until you come close. A bark and warning give you the same head start as the
+bear; then it chases. Sprint away or climb a rock to escape. It gives up and
+returns to its clearing, and getting caught sends you to the start while keeping
+your collected treasures.
+
+![The meadow dog](docs/images/dog.png)
+
+The polar bear in Snowfall Valley shares the woodland bear's warning, chase,
+rock refuge and return-home behavior. The dog stays in the meadow. All three
+animals brake through tight turns and navigate around trees and rocks; the
+dog uses its own smaller collision footprint.
+
+![The polar bear](docs/images/polar-bear.png)
+
 
 Collect all 24 and the run ends with your time. Trees and the oak are solid.
 Rocks are platforms: jump onto one and you can stand on it and hop between
@@ -186,7 +210,10 @@ src/
   state/
     partsStore.ts            # current fox + saved collection + best runs
   world/
-    world.ts                 # pure meadow logic: terrain, trail, level gen, movement, pickup
+    ExploreWorlds.tsx         # world picker
+    navigation.ts            # cached obstacle grid and animal routes
+    world.ts                 # pure world logic: terrain, trail, level gen, movement, pickup
+    dog.ts                   # peaceful dog patrol using the bear chase/return mechanics
     input.ts                 # keyboard + touch stick
     audio.ts                 # pickup blip and fanfare
     WorldScene.tsx           # the R3F scene: instanced kit, terrain, fox actor, follow camera
