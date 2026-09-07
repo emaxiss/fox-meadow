@@ -79,8 +79,9 @@ turn, so steering is always relative to what you see.
 | Drag anywhere on the view | Steer on touch (push past the ring to run) |
 | Scroll wheel | Zoom the camera in and out |
 
-Collect all 24 and the run ends with your time. Trees, rocks, bushes and the
-oak are solid; the forest ring is the edge of the world.
+Collect all 24 and the run ends with your time. Trees and the oak are solid.
+Rocks are platforms: jump onto one and you can stand on it and hop between
+them; bushes can be hopped over. The forest ring is the edge of the world.
 
 ## Getting started
 

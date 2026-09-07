@@ -113,7 +113,7 @@ function Scenery({ level }: { level: Level }) {
     for (const t of level.trees) trees[t.kind].push(at(t.x, t.z, t.h / TREE_BASE_H[t.kind], 0.3));
     const rocksA: Placement[] = [];
     const rocksB: Placement[] = [];
-    level.rocks.forEach((r, i) => (i % 2 ? rocksB : rocksA).push({ ...at(r.x, r.z, r.s, 0.15), rot: r.rot }));
+    for (const r of level.rocks) (r.kind ? rocksB : rocksA).push({ ...at(r.x, r.z, r.s, 0.15), rot: r.rot });
     const bushes = level.bushes.map((b) => at(b.x, b.z, b.s * 0.7, 0.1));
     const flowers: Placement[] = [];
     const clover: Placement[] = [];

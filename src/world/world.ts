@@ -52,7 +52,19 @@ export interface Tree extends Point {
 export interface Rock extends Point {
   s: number;
   rot: number;
+  /** Which kit rock (0 = Rock_A, 1 = Rock_B); sets its height and footprint. */
+  kind: number;
 }
+
+/** Top of each kit rock above the ground, per unit of scale (sunk 0.15). */
+export const ROCK_TOP = [1.05, 0.8];
+/** Radius of the flat-enough top a fox can stand on, per unit of scale. */
+export const ROCK_STAND = [0.8, 1.0];
+export function rockTop(r: Rock): number {
+  return r.s * ROCK_TOP[r.kind] - 0.15;
+}
+/** Bush height per unit of scale; a jump clears it. */
+export const BUSH_TOP = 1.0;
 export interface Bush extends Point {
   s: number;
 }
@@ -169,7 +181,7 @@ export function generateLevel(seed = 7): Level {
     const z = Math.sin(a) * d;
     if (!farFrom(x, z, trees, 2.8) || !farFrom(x, z, rocks, 3)) continue;
     if (!offPath(x, z, 3.4) || !clearOfOak(x, z, 6)) continue;
-    rocks.push({ x, z, s: 0.6 + rng() * 1.1, rot: rng() * Math.PI * 2 });
+    rocks.push({ x, z, s: 0.6 + rng() * 1.1, rot: rng() * Math.PI * 2, kind: rocks.length % 2 });
   }
 
   // bushes: half hug the trail edges, half are scattered
@@ -246,9 +258,11 @@ export interface PlayerState {
   /** Facing angle; 0 = +z, so forward = (sin h, cos h). */
   heading: number;
   speed: number;
-  /** Height above the ground; 0 when standing on it. */
+  /** Height above the terrain; 0 when standing on it. */
   y: number;
   vy: number;
+  /** Height of whatever is under the fox (0 = terrain, else a rock top). */
+  ground: number;
 }
 
 /** World-space movement request; dx/dz within the unit disc. */
@@ -260,10 +274,10 @@ export interface MoveInput {
   jump?: boolean;
 }
 
-export const START_PLAYER: PlayerState = { x: 0, z: 0, heading: 0, speed: 0, y: 0, vy: 0 };
+export const START_PLAYER: PlayerState = { x: 0, z: 0, heading: 0, speed: 0, y: 0, vy: 0, ground: 0 };
 
 export function grounded(p: PlayerState): boolean {
-  return p.y <= 0;
+  return p.y <= p.ground + 1e-6;
 }
 
 /** Turn a screen-space stick (x right, y forward) into a world move relative
@@ -284,13 +298,6 @@ export function stepPlayer(
   const len = Math.hypot(input.dx, input.dz);
   let { x, z, heading, y, vy } = p;
   let speed = 0;
-  // jump: a single arc from the ground, full steering in the air
-  if (input.jump && y <= 0) vy = JUMP_VELOCITY;
-  if (y > 0 || vy > 0) {
-    vy -= GRAVITY * dt;
-    y = Math.max(0, y + vy * dt);
-    if (y === 0) vy = 0;
-  }
   if (len > 0.05) {
     const nx = input.dx / len;
     const nz = input.dz / len;
@@ -303,27 +310,54 @@ export function stepPlayer(
     x += nx * speed * dt;
     z += nz * speed * dt;
   }
-  // soft circular obstacles
-  const pushOut = (ox: number, oz: number, radius: number) => {
-    const ddx = x - ox;
-    const ddz = z - oz;
-    const d = Math.hypot(ddx, ddz);
-    if (d < radius && d > 1e-6) {
-      x = ox + (ddx / d) * radius;
-      z = oz + (ddz / d) * radius;
-    }
-  };
-  for (const t of level.trees) pushOut(t.x, t.z, t.r + 0.9);
-  for (const r of level.rocks) pushOut(r.x, r.z, r.s * 0.9 + 0.7);
-  for (const b of level.bushes ?? []) pushOut(b.x, b.z, b.s * 0.9 + 0.5);
-  if (level.landmark) pushOut(level.landmark.x, level.landmark.z, LANDMARK_RADIUS);
   const d = Math.hypot(x, z);
   const max = WORLD_RADIUS - 1;
   if (d > max) {
     x *= max / d;
     z *= max / d;
   }
-  return { x, z, heading, speed, y, vy };
+
+  // rock tops the fox is over (and not below) become its floor
+  const here = groundHeight(x, z);
+  let ground = 0;
+  const above = (r: Rock) => {
+    const top = rockTop(r) + groundHeight(r.x, r.z) - here;
+    return y >= top - 0.3 ? top : null;
+  };
+  for (const r of level.rocks) {
+    const top = above(r);
+    if (top !== null && Math.hypot(r.x - x, r.z - z) < r.s * ROCK_STAND[r.kind]) ground = Math.max(ground, top);
+  }
+
+  // vertical: a single arc from whatever is underfoot, full steering in the air
+  if (input.jump && y <= ground + 1e-6) vy = JUMP_VELOCITY;
+  if (y > ground || vy > 0) {
+    vy -= GRAVITY * dt;
+    y += vy * dt;
+    if (y <= ground + 1e-6) {
+      y = ground;
+      vy = 0;
+    }
+  } else {
+    y = ground;
+    vy = 0;
+  }
+
+  // soft circular obstacles; anything the fox is above is passed over
+  const pushOut = (ox: number, oz: number, radius: number) => {
+    const ddx = x - ox;
+    const ddz = z - oz;
+    const dd = Math.hypot(ddx, ddz);
+    if (dd < radius && dd > 1e-6) {
+      x = ox + (ddx / dd) * radius;
+      z = oz + (ddz / dd) * radius;
+    }
+  };
+  for (const t of level.trees) pushOut(t.x, t.z, t.r + 0.9);
+  for (const r of level.rocks) if (above(r) === null) pushOut(r.x, r.z, r.s * 0.9 + 0.7);
+  for (const b of level.bushes ?? []) if (y < b.s * BUSH_TOP) pushOut(b.x, b.z, b.s * 0.9 + 0.5);
+  if (level.landmark) pushOut(level.landmark.x, level.landmark.z, LANDMARK_RADIUS);
+  return { x, z, heading, speed, y, vy, ground };
 }
 
 /** Ids of uncollected acorns within pickup range of (x, z). */

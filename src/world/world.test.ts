@@ -14,6 +14,7 @@ import {
   formatTime,
   generateLevel,
   grounded,
+  rockTop,
   samplePath,
   stepPlayer,
   toWorldMove,
@@ -116,6 +117,39 @@ describe("stepPlayer", () => {
     expect(s.vy).toBe(0);
     expect(top).toBeGreaterThan(1.5);
     expect(s.z).toBeGreaterThan(3); // steered while airborne
+  });
+  it("lands on a rock, stands on it, and falls off its edge", () => {
+    const rock = { x: 0, z: 3, s: 1.2, rot: 0, kind: 0 };
+    const level = { trees: [], rocks: [rock] };
+    const tick = (st: typeof START_PLAYER, dz: number, run: boolean, jump = false) =>
+      stepPlayer(st, { dx: 0, dz, run, jump }, 1 / 60, level);
+    // running into it from the ground is blocked
+    let s = { ...START_PLAYER, z: 1.5 };
+    for (let i = 0; i < 30; i++) s = tick(s, 1, true);
+    expect(s.z).toBeLessThan(rock.z - 1.5);
+    expect(s.ground).toBe(0);
+    // jump, drift over it, then drop: the fox comes down on top
+    s = tick({ ...START_PLAYER, z: 1.0 }, 1, false, true);
+    for (let i = 0; i < 20; i++) s = tick(s, 1, false);
+    for (let i = 0; i < 60 && !grounded(s); i++) s = tick(s, 0, false);
+    expect(s.ground).toBeCloseTo(rockTop(rock), 1);
+    expect(s.y).toBeCloseTo(s.ground, 5);
+    expect(Math.hypot(s.x, s.z - rock.z)).toBeLessThan(rock.s);
+    // keep walking: off the far edge and down to the ground
+    for (let i = 0; i < 90; i++) s = tick(s, 1, false);
+    expect(s.ground).toBe(0);
+    expect(s.y).toBe(0);
+    expect(s.z).toBeGreaterThan(rock.z + 1.5);
+  });
+  it("hops over a bush it cannot walk through", () => {
+    const bush = { x: 0, z: 2, s: 0.8 };
+    const level = { trees: [], rocks: [], bushes: [bush] };
+    let walked = { ...START_PLAYER, z: 0.8 };
+    for (let i = 0; i < 30; i++) walked = stepPlayer(walked, { dx: 0, dz: 1, run: true }, 1 / 60, level);
+    expect(walked.z).toBeLessThan(bush.z - 1);
+    let s = stepPlayer({ ...START_PLAYER, z: 0.6 }, { dx: 0, dz: 1, run: true, jump: true }, 1 / 60, level);
+    for (let i = 0; i < 60; i++) s = stepPlayer(s, { dx: 0, dz: 1, run: true }, 1 / 60, level);
+    expect(s.z).toBeGreaterThan(bush.z + 1);
   });
   it("cannot walk into the oak", () => {
     const level = { ...empty, landmark: LANDMARK };
