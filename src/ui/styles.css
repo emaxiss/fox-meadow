@@ -1214,9 +1214,40 @@ html, body, #root {
 .lobby {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 24px 20px 64px;
+  padding: 24px 20px 40px;
   display: grid;
   gap: 22px;
+  position: relative;
+  /* own stacking context, so the fixed backdrop paints above #root's cream */
+  isolation: isolate;
+  min-height: 100vh;
+}
+
+/* the meadow painting, softened and washed with cream so the tiles stay legible */
+.lobby-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url("/lobby-bg.jpg") center 40% / cover no-repeat;
+  filter: blur(2px) saturate(1.05);
+  transform: scale(1.04);
+  pointer-events: none;
+}
+.lobby-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(251, 239, 224, 0.2) 0%, transparent 55%),
+    linear-gradient(180deg, rgba(251, 239, 224, 0.42) 0%, rgba(251, 239, 224, 0.62) 55%, rgba(251, 239, 224, 0.8) 100%);
+}
+
+.lobby-foot {
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink-soft);
+  padding-top: 6px;
 }
 
 .lobby-top {
@@ -1230,7 +1261,12 @@ html, body, #root {
   font-weight: 800;
   font-size: 20px;
   letter-spacing: -0.02em;
-  color: var(--ink-soft);
+  color: var(--ink);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 251, 243, 0.8);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(6px);
 }
 
 .lobby-hero {
@@ -1266,6 +1302,13 @@ html, body, #root {
   text-align: center;
   display: grid;
   gap: 2px;
+  justify-self: center;
+  padding: 10px 22px 12px;
+  border-radius: 22px;
+  background: rgba(255, 251, 243, 0.82);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(6px);
+  max-width: 100%;
 }
 .lobby-fox-name {
   margin: 0;
@@ -1353,8 +1396,9 @@ html, body, #root {
   padding: 18px 20px;
 }
 .tile-customize { background: linear-gradient(135deg, #FFE7CC, #FCD7B6); }
-.tile-foxes { background: linear-gradient(135deg, #FFF6EA, #FFE9D2); }
-.tile-settings { background: linear-gradient(135deg, #F6F1EA, #ECE4D8); }
+.tile-foxes { background: linear-gradient(135deg, #FFF8EE, #FFE9D2); }
+.tile-settings { background: linear-gradient(135deg, #F9F5EE, #ECE4D8); }
+.tile-small { box-shadow: var(--shadow-card-hover); }
 
 .tile-icon {
   font-size: 44px;

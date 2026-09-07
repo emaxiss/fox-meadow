@@ -7,6 +7,9 @@ remembered next time you open the page.
 No backend, no login, no install. Open the URL and play. Works on desktop,
 tablet and phone.
 
+This is my daughter's game. She is still making it and improving it, and she really
+likes doing that.
+
 ![The avatar maker](docs/images/builder.png)
 
 ## What's in it

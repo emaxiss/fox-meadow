@@ -126,6 +126,10 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <section className="settings-group settings-about" aria-labelledby="settings-about">
         <h2 id="settings-about">About</h2>
         <p className="setting-hint">
+          This is my daughter's game. She is still making it and improving it, and she really likes doing that, so
+          expect new things to appear: more places to explore, more parts for the foxes, more surprises.
+        </p>
+        <p className="setting-hint">
           Everything is kept in this browser: your foxes, records and these settings. Nothing is uploaded and
           there is no account. Clearing the browser's site data clears the foxes too.
         </p>

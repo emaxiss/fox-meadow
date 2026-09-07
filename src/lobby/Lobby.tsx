@@ -37,6 +37,7 @@ export function Lobby({ onPlay, onExplore, onCustomize, onGallery, onSettings }:
 
   return (
     <main className="lobby">
+      <div className="lobby-bg" aria-hidden />
       <header className="lobby-top">
         <span className="lobby-brand">
           <span aria-hidden>🦊</span> Create Your Own Fox
@@ -95,6 +96,10 @@ export function Lobby({ onPlay, onExplore, onCustomize, onGallery, onSettings }:
           </button>
         </nav>
       </section>
+
+      <footer className="lobby-foot">
+        My daughter's game, still growing <span aria-hidden>🌱</span>
+      </footer>
     </main>
   );
 }
