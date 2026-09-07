@@ -99,7 +99,7 @@ alone the camera eases back behind the fox as it runs.
 | `W A S D` / arrows | Wander (relative to the camera) |
 | `Shift` | Run |
 | `Space` / tap | Jump (steer freely in the air) |
-| Mouse drag | Look around: sideways orbits, up and down changes the height |
+| Mouse drag | Look around like mouse-look: drag right to turn right, down to look down from higher up |
 | Scroll wheel | Zoom the camera in and out |
 | Touch, left half | Stick: move (push past the ring to run) |
 | Touch, right half | Look around |

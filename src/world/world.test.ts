@@ -205,7 +205,8 @@ describe("controls", () => {
     expect(c.orbit.pitch).toBe(PITCH_DEFAULT);
     orbitBy(c, 100, 0);
     orbitBy(c, 100, 0);
-    expect(takeOrbitTurn(c)).toBeCloseTo(0.9);
+    // drag right turns the view right, which is clockwise from above (yaw down)
+    expect(takeOrbitTurn(c)).toBeCloseTo(-0.9);
     expect(takeOrbitTurn(c)).toBe(0);
     for (let i = 0; i < 40; i++) orbitBy(c, 0, 100);
     expect(c.orbit.pitch).toBe(PITCH_MAX);

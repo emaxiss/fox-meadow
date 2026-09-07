@@ -44,11 +44,6 @@ export function createControls(): Controls {
   };
 }
 
-/**
- * Drag the camera round the fox: dx (pixels) turns it, dy raises it, in the
- * grab-the-world sense the mouse usually has in games (drag right, the world
- * slides right; drag down, the camera climbs and looks down more).
- */
 /** The yaw dragged since the last call; resets it. */
 export function takeOrbitTurn(c: Controls): number {
   const turn = c.orbit.dyaw;
@@ -56,8 +51,13 @@ export function takeOrbitTurn(c: Controls): number {
   return turn;
 }
 
+/**
+ * Drag the camera round the fox the way mouse-look works in games: drag right
+ * and the view turns right; drag down and the view tilts down (the camera
+ * climbs); drag up and it tilts up (the camera drops toward the grass).
+ */
 export function orbitBy(c: Controls, dx: number, dy: number): Orbit {
-  c.orbit.dyaw += dx * 0.0045;
+  c.orbit.dyaw -= dx * 0.0045;
   c.orbit.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, c.orbit.pitch + dy * 0.004));
   return c.orbit;
 }
