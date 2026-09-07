@@ -34,7 +34,7 @@ function FoxCard({
   return (
     <li className={`gallery-card${current ? " current" : ""}`} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}>
       <View className="gallery-card-view" aria-label={`${name} in 3D, drag to spin`}>
-        <PerspectiveCamera makeDefault position={[0, 1.6, 6.3]} fov={34} />
+        <PerspectiveCamera makeDefault position={[0, 1.6, 6.8]} fov={34} />
         <ambientLight intensity={0.85} />
         <directionalLight position={[3.5, 6, 4]} intensity={1.35} />
         <directionalLight position={[-4, 3, -3]} intensity={0.5} color="#FFD9B0" />

@@ -771,7 +771,8 @@ html, body, #root {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 22px;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  gap: 18px;
 }
 
 .gallery-card {
@@ -780,9 +781,9 @@ html, body, #root {
   box-shadow: var(--shadow-card);
   border: 3px solid transparent;
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 26px;
-  padding: 18px;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 16px;
+  padding: 14px;
   align-items: center;
   animation: gallery-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -823,7 +824,7 @@ html, body, #root {
 
 .gallery-card-body {
   display: grid;
-  gap: 14px;
+  gap: 10px;
   align-content: center;
   justify-items: start;
   min-width: 0;
@@ -831,7 +832,7 @@ html, body, #root {
 .gallery-card-name {
   margin: 0;
   max-width: 100%;
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.03em;
   overflow: hidden;
@@ -840,11 +841,11 @@ html, body, #root {
 }
 
 .fox-record {
-  display: grid;
-  gap: 2px;
-  min-width: 160px;
-  padding: 12px 16px;
-  border-radius: 16px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
   background: linear-gradient(135deg, #FFF1D6, #FFE1B8);
   border: 1px solid #F3D9B0;
 }
@@ -857,22 +858,22 @@ html, body, #root {
 }
 .fox-record-value {
   font-family: "Baloo 2", "Figtree", system-ui, sans-serif;
-  font-size: 30px;
+  font-size: 20px;
   line-height: 1;
   color: var(--accent);
 }
 .gallery-card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 6px;
   align-items: center;
 }
 .gallery-card-actions .play-btn,
 .gallery-card-actions .explore-btn,
 .gallery-card-actions .surprise-btn,
 .gallery-card-actions .gallery-delete {
-  padding: 12px 20px;
-  font-size: 15px;
+  padding: 8px 12px;
+  font-size: 13px;
   line-height: 1.2;
 }
 
@@ -895,8 +896,11 @@ html, body, #root {
   .gallery-card {
     grid-template-columns: 1fr;
   }
+  .fox-list {
+    grid-template-columns: 1fr;
+  }
   .gallery-card-view {
-    max-width: 280px;
+    max-width: 240px;
     margin: 0 auto;
     width: 100%;
   }
