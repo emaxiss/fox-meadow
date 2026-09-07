@@ -12,6 +12,7 @@ import {
   WORLD_RADIUS,
   collectNearby,
   distanceToPath,
+  grounded,
   groundHeight,
   stepPlayer,
   toWorldMove,
@@ -328,7 +329,9 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete }
   const light = useRef<THREE.DirectionalLight>(null);
   const target = useMemo(() => new THREE.Object3D(), []);
   const player = useRef<PlayerState>({ ...START_PLAYER });
-  const motion = useRef<FoxMotion>({ phase: 0, stride: 0, bob: 0, wag: 0 });
+  const motion = useRef<FoxMotion>({ phase: 0, stride: 0, bob: 0, wag: 0, air: 0 });
+  const jumpHeld = useRef(false);
+  const airAmt = useRef(0);
   const camYaw = useRef(START_PLAYER.heading);
   const strideAmt = useRef(0);
   const lastStep = useRef(0);
@@ -351,8 +354,14 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete }
     if (!paused) {
       const c = readControls(controls.current);
       const mv = toWorldMove(c.x, c.y, camYaw.current);
-      p = stepPlayer(p, { dx: mv.dx, dz: mv.dz, run: c.run }, dt, level);
+      // a held key jumps once; release and press again for the next
+      const jump = c.jump && !jumpHeld.current;
+      jumpHeld.current = c.jump;
+      const wasGrounded = grounded(p);
+      p = stepPlayer(p, { dx: mv.dx, dz: mv.dz, run: c.run, jump }, dt, level);
       player.current = p;
+      if (wasGrounded && !grounded(p)) sfx.jump();
+      else if (!wasGrounded && grounded(p)) sfx.land();
     } else {
       p = { ...p, speed: 0 };
       player.current = p;
@@ -361,14 +370,17 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete }
     // gait
     const m = motion.current;
     const moving = p.speed > 0.1;
+    const inAir = !grounded(p);
     const goal = moving ? 0.6 + 0.4 * (p.speed / RUN_SPEED) : 0;
     strideAmt.current += (goal - strideAmt.current) * (1 - Math.exp(-10 * dt));
-    m.phase += (p.speed / STRIDE) * Math.PI * 2 * dt;
+    airAmt.current += ((inAir ? 1 : 0) - airAmt.current) * (1 - Math.exp(-14 * dt));
+    if (!inAir) m.phase += (p.speed / STRIDE) * Math.PI * 2 * dt;
     m.stride = strideAmt.current;
-    m.bob = 0.14 * strideAmt.current * Math.abs(Math.sin(m.phase));
+    m.air = airAmt.current;
+    m.bob = 0.14 * strideAmt.current * Math.abs(Math.sin(m.phase)) * (1 - m.air);
     m.wag = 0.16 * Math.sin(t * 5.2) + (moving ? 0.1 * Math.sin(m.phase) : 0);
     const half = Math.floor(m.phase / Math.PI);
-    if (moving && half !== lastStep.current) {
+    if (moving && !inAir && half !== lastStep.current) {
       lastStep.current = half;
       if (p.speed > 1) sfx.step();
     }
@@ -376,8 +388,10 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete }
     // fox
     const fox = foxGroup.current;
     if (fox) {
-      fox.position.set(p.x, groundHeight(p.x, p.z), p.z);
-      fox.rotation.y = p.heading;
+      fox.position.set(p.x, groundHeight(p.x, p.z) + p.y, p.z);
+      // nose up on the rise, down on the fall
+      const pitch = THREE.MathUtils.clamp(-p.vy * 0.035, -0.4, 0.4) * m.air;
+      fox.rotation.set(pitch, p.heading, 0, "YXZ");
       if (!shadowed.current && fox.children.length > 0) {
         fox.traverse((o) => {
           if (o instanceof THREE.Mesh) o.castShadow = true;
@@ -390,7 +404,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete }
     const diff = Math.atan2(Math.sin(p.heading - camYaw.current), Math.cos(p.heading - camYaw.current));
     camYaw.current += diff * (1 - Math.exp(-(moving ? 1.8 : 0.4) * dt));
     // pull in when a crown would swallow the camera
-    let back = CAM_BACK;
+    let back = CAM_BACK * controls.current.zoom;
     const sy = Math.sin(camYaw.current);
     const cy = Math.cos(camYaw.current);
     for (const tr of level.trees) {

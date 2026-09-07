@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FoxParts } from "../parts/parts";
 import { ensureAudio } from "../runner/sound";
 import { WorldScene } from "./WorldScene";
-import { createControls, useControls } from "./input";
+import { createControls, useControls, zoomBy } from "./input";
 import { ACORN_COUNT, formatTime, generateLevel } from "./world";
 
 /**
@@ -32,6 +32,8 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
   const startAt = useRef(0);
   const frame = useRef<HTMLDivElement>(null);
   const pointerId = useRef<number | null>(null);
+  const pressedAt = useRef(0);
+  const dragged = useRef(false);
 
   const foxName = parts.name.trim() || "Your fox";
 
@@ -44,6 +46,18 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     const id = window.setInterval(() => setElapsed((performance.now() - startAt.current) / 1000), 250);
     return () => window.clearInterval(id);
   }, [done]);
+
+  // wheel zooms the follow camera; native listener so the page doesn't scroll
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomBy(controls.current, e.deltaY);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
 
   // audio needs a gesture; the first key or tap unlocks both graphs
   useEffect(() => {
@@ -77,6 +91,8 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     const r = el.getBoundingClientRect();
     setStick({ ox: e.clientX - r.left, oy: e.clientY - r.top, dx: 0, dy: 0 });
     controls.current.stick = { x: 0, y: 0, active: true };
+    pressedAt.current = performance.now();
+    dragged.current = false;
   }
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (pointerId.current !== e.pointerId || !stick) return;
@@ -86,6 +102,7 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     let dx = e.clientX - r.left - stick.ox;
     let dy = e.clientY - r.top - stick.oy;
     const len = Math.hypot(dx, dy);
+    if (len > 10) dragged.current = true;
     if (len > STICK_RADIUS) {
       dx *= STICK_RADIUS / len;
       dy *= STICK_RADIUS / len;
@@ -97,6 +114,8 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     if (pointerId.current !== e.pointerId) return;
     pointerId.current = null;
     controls.current.stick = { x: 0, y: 0, active: false };
+    // a quick tap without a drag is a jump
+    if (!dragged.current && performance.now() - pressedAt.current < 250) controls.current.jumpQueued = true;
     setStick(null);
   }
 
@@ -150,7 +169,10 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
             <span className="meadow-chip">
               <kbd>Shift</kbd> run
             </span>
-            <span className="meadow-chip">drag to steer</span>
+            <span className="meadow-chip">
+              <kbd>Space</kbd> jump
+            </span>
+            <span className="meadow-chip">drag to steer · tap to jump · scroll to zoom</span>
           </div>
         </div>
 

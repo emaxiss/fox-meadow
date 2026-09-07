@@ -75,7 +75,9 @@ turn, so steering is always relative to what you see.
 | --- | --- |
 | `W A S D` / arrows | Wander |
 | `Shift` | Run |
+| `Space` / tap | Jump (steer freely in the air) |
 | Drag anywhere on the view | Steer on touch (push past the ring to run) |
+| Scroll wheel | Zoom the camera in and out |
 
 Collect all 24 and the run ends with your time. Trees, rocks, bushes and the
 oak are solid; the forest ring is the edge of the world.

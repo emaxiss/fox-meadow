@@ -242,6 +242,8 @@ export interface FoxMotion {
   stride: number;
   bob: number;
   wag: number;
+  /** 0 on the ground .. 1 fully airborne: legs gather into a leap. */
+  air: number;
 }
 
 interface Rest {
@@ -763,7 +765,10 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
     g.position.y = m.bob;
     for (const leg of LEGS) {
       const dir = leg === "FL" || leg === "BR" ? 1 : -1;
-      const ang = dir * Math.sin(m.phase) * 0.62 * m.stride;
+      const trot = dir * Math.sin(m.phase) * 0.62 * m.stride;
+      // leap: front legs reach forward (-y is the nose), hind legs trail back
+      const leap = leg.startsWith("F") ? -0.7 : 0.6;
+      const ang = trot * (1 - m.air) + leap * m.air;
       swing(node(`Leg.${leg}`), ang, 0);
       swing(node(`Paw.${leg}`), ang, 0);
     }

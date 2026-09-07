@@ -13,11 +13,13 @@ import {
   distanceToPath,
   formatTime,
   generateLevel,
+  grounded,
   samplePath,
   stepPlayer,
   toWorldMove,
   START_PLAYER,
 } from "./world";
+import { ZOOM_MAX, ZOOM_MIN, createControls, readControls, zoomBy } from "./input";
 
 describe("samplePath", () => {
   it("runs from the first control point to the last, about a unit apart", () => {
@@ -93,15 +95,32 @@ describe("stepPlayer", () => {
   });
   it("is pushed out of trees and kept inside the world", () => {
     const level = { trees: [{ x: 0, z: 3, h: 8, kind: 0, r: 1 }], rocks: [] };
-    const s = stepPlayer({ x: 0, z: 2.5, heading: 0, speed: 0 }, { dx: 0, dz: 1, run: false }, 0.1, level);
+    const s = stepPlayer({ ...START_PLAYER, z: 2.5 }, { dx: 0, dz: 1, run: false }, 0.1, level);
     expect(Math.hypot(s.x, s.z - 3)).toBeGreaterThanOrEqual(1.9);
-    const far = stepPlayer({ x: WORLD_RADIUS, z: 0, heading: 0, speed: 0 }, { dx: 1, dz: 0, run: true }, 1, empty);
+    const far = stepPlayer({ ...START_PLAYER, x: WORLD_RADIUS }, { dx: 1, dz: 0, run: true }, 1, empty);
     expect(Math.hypot(far.x, far.z)).toBeLessThanOrEqual(WORLD_RADIUS - 1 + 1e-9);
+  });
+  it("jumps once from the ground and lands again", () => {
+    let s = stepPlayer(START_PLAYER, { dx: 0, dz: 0, run: false, jump: true }, 1 / 60, empty);
+    expect(s.y).toBeGreaterThan(0);
+    const peakStart = s.vy;
+    // a second press mid-air does nothing
+    s = stepPlayer(s, { dx: 0, dz: 0, run: false, jump: true }, 1 / 60, empty);
+    expect(s.vy).toBeLessThan(peakStart);
+    let top = 0;
+    for (let i = 0; i < 120 && !grounded(s); i++) {
+      s = stepPlayer(s, { dx: 0, dz: 1, run: true }, 1 / 60, empty);
+      top = Math.max(top, s.y);
+    }
+    expect(grounded(s)).toBe(true);
+    expect(s.vy).toBe(0);
+    expect(top).toBeGreaterThan(1.5);
+    expect(s.z).toBeGreaterThan(3); // steered while airborne
   });
   it("cannot walk into the oak", () => {
     const level = { ...empty, landmark: LANDMARK };
     const s = stepPlayer(
-      { x: LANDMARK.x, z: LANDMARK.z - 3, heading: 0, speed: 0 },
+      { ...START_PLAYER, x: LANDMARK.x, z: LANDMARK.z - 3 },
       { dx: 0, dz: 1, run: true },
       0.1,
       level,
@@ -122,4 +141,21 @@ it("collectNearby only returns uncollected acorns in range", () => {
 it("formatTime pads seconds", () => {
   expect(formatTime(65.9)).toBe("1:05");
   expect(formatTime(0)).toBe("0:00");
+});
+
+describe("controls", () => {
+  it("zoom scales with the wheel and stays clamped", () => {
+    const c = createControls();
+    expect(zoomBy(c, 300)).toBeGreaterThan(1);
+    for (let i = 0; i < 50; i++) zoomBy(c, 1000);
+    expect(c.zoom).toBe(ZOOM_MAX);
+    for (let i = 0; i < 50; i++) zoomBy(c, -1000);
+    expect(c.zoom).toBe(ZOOM_MIN);
+  });
+  it("a queued tap jumps once", () => {
+    const c = createControls();
+    c.jumpQueued = true;
+    expect(readControls(c).jump).toBe(true);
+    expect(readControls(c).jump).toBe(false);
+  });
 });

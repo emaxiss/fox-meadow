@@ -9,6 +9,8 @@ export const PICKUP_RADIUS = 1.7;
 export const WALK_SPEED = 5.5;
 export const RUN_SPEED = 11;
 export const TURN_RATE = 9; // rad/s
+export const JUMP_VELOCITY = 11;
+export const GRAVITY = 30;
 /** World units covered per gait cycle. */
 export const STRIDE = 3.2;
 /** Half the width of the sandy trail. */
@@ -244,6 +246,9 @@ export interface PlayerState {
   /** Facing angle; 0 = +z, so forward = (sin h, cos h). */
   heading: number;
   speed: number;
+  /** Height above the ground; 0 when standing on it. */
+  y: number;
+  vy: number;
 }
 
 /** World-space movement request; dx/dz within the unit disc. */
@@ -251,9 +256,15 @@ export interface MoveInput {
   dx: number;
   dz: number;
   run: boolean;
+  /** Takeoff request; only honoured on the ground. */
+  jump?: boolean;
 }
 
-export const START_PLAYER: PlayerState = { x: 0, z: 0, heading: 0, speed: 0 };
+export const START_PLAYER: PlayerState = { x: 0, z: 0, heading: 0, speed: 0, y: 0, vy: 0 };
+
+export function grounded(p: PlayerState): boolean {
+  return p.y <= 0;
+}
 
 /** Turn a screen-space stick (x right, y forward) into a world move relative
  *  to a camera whose forward on the ground is (sin yaw, cos yaw). Right is
@@ -271,8 +282,15 @@ export function stepPlayer(
   level: Pick<Level, "trees" | "rocks"> & Partial<Pick<Level, "bushes" | "landmark">>,
 ): PlayerState {
   const len = Math.hypot(input.dx, input.dz);
-  let { x, z, heading } = p;
+  let { x, z, heading, y, vy } = p;
   let speed = 0;
+  // jump: a single arc from the ground, full steering in the air
+  if (input.jump && y <= 0) vy = JUMP_VELOCITY;
+  if (y > 0 || vy > 0) {
+    vy -= GRAVITY * dt;
+    y = Math.max(0, y + vy * dt);
+    if (y === 0) vy = 0;
+  }
   if (len > 0.05) {
     const nx = input.dx / len;
     const nz = input.dz / len;
@@ -305,7 +323,7 @@ export function stepPlayer(
     x *= max / d;
     z *= max / d;
   }
-  return { x, z, heading, speed };
+  return { x, z, heading, speed, y, vy };
 }
 
 /** Ids of uncollected acorns within pickup range of (x, z). */
