@@ -24,7 +24,7 @@ import {
   START_PLAYER,
   stepBear,
 } from "./world";
-import { readControls, type Controls } from "./input";
+import { readControls, takeOrbitTurn, type Controls } from "./input";
 import { playFanfare, playPickup } from "./audio";
 import { sfx } from "../runner/sound";
 
@@ -38,8 +38,10 @@ import { sfx } from "../runner/sound";
 
 const KIT_URL = "/models/meadow_kit.glb";
 const FOX_SCALE = 0.42;
-const CAM_BACK = 8.4;
-const CAM_UP = 4.3;
+/** Follow-camera distance from the fox at zoom 1. */
+const CAM_DIST = 9.4;
+/** After a drag the camera stays put this long before it follows again. */
+const CAM_FREE_SECONDS = 2.5;
 const SKY = "#D7EAF2";
 /** Nominal heights the kit trees were modelled at, per Tree.kind. */
 const TREE_BASE_H = [9, 11, 8];
@@ -562,6 +564,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
   const jumpHeld = useRef(false);
   const airAmt = useRef(0);
   const camYaw = useRef(START_PLAYER.heading);
+  const camFreeUntil = useRef(0);
   const strideAmt = useRef(0);
   const lastStep = useRef(0);
   const shadowed = useRef(false);
@@ -671,23 +674,35 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
       }
     }
 
-    // camera: elevated, following behind, yaw eases toward the fox's heading
-    const diff = Math.atan2(Math.sin(p.heading - camYaw.current), Math.cos(p.heading - camYaw.current));
-    camYaw.current += diff * (1 - Math.exp(-(moving ? 1.8 : 0.4) * dt));
+    // camera: the mouse (or a right-half touch) orbits it round the fox; left
+    // alone it eases back behind the fox's heading while the fox moves
+    const orbit = controls.current.orbit;
+    const turn = takeOrbitTurn(controls.current);
+    if (turn !== 0) {
+      camYaw.current += turn;
+      camFreeUntil.current = t + CAM_FREE_SECONDS;
+    } else if (t > camFreeUntil.current) {
+      const diff = Math.atan2(Math.sin(p.heading - camYaw.current), Math.cos(p.heading - camYaw.current));
+      camYaw.current += diff * (1 - Math.exp(-(moving ? 1.2 : 0.25) * dt));
+    }
     // pull in when a crown would swallow the camera; two passes, since
     // shortening for one tree can land the camera in the next
-    let back = CAM_BACK * controls.current.zoom;
-    const sy = Math.sin(camYaw.current);
-    const cy = Math.cos(camYaw.current);
+    let dist = CAM_DIST * controls.current.zoom;
+    const sy = Math.sin(camYaw.current) * Math.cos(orbit.pitch);
+    const cy = Math.cos(camYaw.current) * Math.cos(orbit.pitch);
     for (let pass = 0; pass < 2; pass++) {
       for (const tr of level.trees) {
-        if (Math.hypot(tr.x - p.x, tr.z - p.z) > back + 6) continue;
-        const d = Math.hypot(tr.x - (p.x - sy * back), tr.z - (p.z - cy * back));
+        if (Math.hypot(tr.x - p.x, tr.z - p.z) > dist + 6) continue;
+        const d = Math.hypot(tr.x - (p.x - sy * dist), tr.z - (p.z - cy * dist));
         const r = 4.4 * (tr.h / 9);
-        if (d < r) back = Math.max(3.2, back - (r - d) - 0.4);
+        if (d < r) dist = Math.max(3.4, dist - (r - d) - 0.4);
       }
     }
-    camGoal.set(p.x - sy * back, groundHeight(p.x, p.z) + CAM_UP * (back / CAM_BACK) + 0.6, p.z - cy * back);
+    const cx = p.x - sy * dist;
+    const cz = p.z - cy * dist;
+    // never below the grass, however low the player drags it
+    const cyGoal = Math.max(groundHeight(p.x, p.z) + Math.sin(orbit.pitch) * dist + 0.6, groundHeight(cx, cz) + 0.7);
+    camGoal.set(cx, cyGoal, cz);
     if (!started.current) {
       camera.position.copy(camGoal);
       started.current = true;

@@ -1034,6 +1034,18 @@ html, body, #root {
   user-select: none;
 }
 
+.meadow-frame {
+  cursor: grab;
+}
+.meadow-frame.looking {
+  cursor: grabbing;
+}
+@media (hover: hover) and (pointer: fine) {
+  .meadow-chip-touch {
+    display: none;
+  }
+}
+
 .meadow-frame canvas {
   display: block;
   width: 100% !important;

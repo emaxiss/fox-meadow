@@ -27,7 +27,7 @@ import {
   stepBear,
   type BearState,
 } from "./world";
-import { ZOOM_MAX, ZOOM_MIN, createControls, readControls, zoomBy } from "./input";
+import { PITCH_DEFAULT, PITCH_MAX, PITCH_MIN, ZOOM_MAX, ZOOM_MIN, createControls, orbitBy, readControls, takeOrbitTurn, zoomBy } from "./input";
 
 describe("samplePath", () => {
   it("runs from the first control point to the last, about a unit apart", () => {
@@ -199,6 +199,18 @@ describe("controls", () => {
     expect(c.zoom).toBe(ZOOM_MAX);
     for (let i = 0; i < 50; i++) zoomBy(c, -1000);
     expect(c.zoom).toBe(ZOOM_MIN);
+  });
+  it("dragging turns the camera and keeps its elevation within limits", () => {
+    const c = createControls();
+    expect(c.orbit.pitch).toBe(PITCH_DEFAULT);
+    orbitBy(c, 100, 0);
+    orbitBy(c, 100, 0);
+    expect(takeOrbitTurn(c)).toBeCloseTo(0.9);
+    expect(takeOrbitTurn(c)).toBe(0);
+    for (let i = 0; i < 40; i++) orbitBy(c, 0, 100);
+    expect(c.orbit.pitch).toBe(PITCH_MAX);
+    for (let i = 0; i < 40; i++) orbitBy(c, 0, -100);
+    expect(c.orbit.pitch).toBe(PITCH_MIN);
   });
   it("a queued tap jumps once", () => {
     const c = createControls();

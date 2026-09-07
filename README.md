@@ -89,16 +89,20 @@ always on; music is opt-in via the note button and off by default.
 ### Meadow
 
 Follow the sandy trail from the spawn to the old oak; acorns line the trail and
-a few more are hidden off it. The camera follows behind and eases round as you
-turn, so steering is always relative to what you see.
+a few more are hidden off it. The keys move the fox and the mouse moves the
+camera, the usual third-person split: drag to orbit round the fox, scroll to
+zoom. Moving is always relative to what you see, and when you leave the mouse
+alone the camera eases back behind the fox as it runs.
 
 | Input | Action |
 | --- | --- |
-| `W A S D` / arrows | Wander |
+| `W A S D` / arrows | Wander (relative to the camera) |
 | `Shift` | Run |
 | `Space` / tap | Jump (steer freely in the air) |
-| Drag anywhere on the view | Steer on touch (push past the ring to run) |
+| Mouse drag | Look around: sideways orbits, up and down changes the height |
 | Scroll wheel | Zoom the camera in and out |
+| Touch, left half | Stick: move (push past the ring to run) |
+| Touch, right half | Look around |
 
 A quiet synthesised lullaby plays in the meadow (on by default, its own
 toggle in the header, remembered separately from the runner's music).

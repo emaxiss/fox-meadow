@@ -195,6 +195,12 @@ which it cannot move or catch: eyes snap wide with a "!", it stands, glances
 left and right, and only then drops its brows and opens its mouth to charge.
 The pause doubles as the fox's head start.
 
+**Mouse looks, keys move.** The first meadow let a mouse drag steer the fox,
+which fought the keyboard. It now has the usual third-person split: keys move,
+mouse drag orbits the camera (yaw and elevation), wheel zooms, and after a drag
+the camera holds for a couple of seconds before easing back behind the fox.
+Touch keeps a stick on the left half and orbits with the right, one thumb each.
+
 **A lobby.** With two games, the builder was no longer the natural front door.
 The app now opens on the fox itself with five tiles: Play, Explore, Customize,
 My foxes, Settings. Settings collected the sound switches that had been living

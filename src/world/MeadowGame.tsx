@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FoxParts } from "../parts/parts";
 import { MEADOW_TUNE, ensureAudio, isMeadowMusicOn, music, setMeadowMusicOn } from "../runner/sound";
 import { WorldScene } from "./WorldScene";
-import { createControls, useControls, zoomBy } from "./input";
+import { createControls, orbitBy, useControls, zoomBy } from "./input";
 import { ACORN_COUNT, formatTime, generateLevel, type BearMode } from "./world";
 
 /**
@@ -29,13 +29,17 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
   const [done, setDone] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [stick, setStick] = useState<StickView | null>(null);
+  const [looking, setLooking] = useState(false);
   const [musicOn, setMusic] = useState(isMeadowMusicOn);
   const [bearMode, setBearMode] = useState<BearMode>("sleeping");
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef(0);
   const startAt = useRef(0);
   const frame = useRef<HTMLDivElement>(null);
-  const pointerId = useRef<number | null>(null);
+  /** The pointer driving the stick (touch, left half) and the one orbiting the camera. */
+  const movePointer = useRef<number | null>(null);
+  const lookPointer = useRef<number | null>(null);
+  const lookLast = useRef({ x: 0, y: 0 });
   const pressedAt = useRef(0);
   const dragged = useRef(false);
 
@@ -107,28 +111,50 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     setElapsed(0);
   }
 
-  // touch / drag stick
+  // the mouse only looks: dragging orbits the camera, the keys move the fox.
+  // on touch the left half is a stick and the right half orbits, so both
+  // thumbs have a job; a quick tap on either side is a jump
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (done || e.button !== 0) return;
     ensureAudio();
     music.start(MEADOW_TUNE, isMeadowMusicOn());
     const el = frame.current;
     if (!el) return;
-    el.setPointerCapture(e.pointerId);
-    pointerId.current = e.pointerId;
     const r = el.getBoundingClientRect();
-    setStick({ ox: e.clientX - r.left, oy: e.clientY - r.top, dx: 0, dy: 0 });
-    controls.current.stick = { x: 0, y: 0, active: true };
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    const isStick = e.pointerType !== "mouse" && x < r.width / 2;
+    if (isStick ? movePointer.current !== null : lookPointer.current !== null) return;
+    el.setPointerCapture(e.pointerId);
     pressedAt.current = performance.now();
     dragged.current = false;
+    if (isStick) {
+      movePointer.current = e.pointerId;
+      setStick({ ox: x, oy: y, dx: 0, dy: 0 });
+      controls.current.stick = { x: 0, y: 0, active: true };
+    } else {
+      lookPointer.current = e.pointerId;
+      lookLast.current = { x, y };
+      setLooking(true);
+    }
   }
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (pointerId.current !== e.pointerId || !stick) return;
     const el = frame.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    let dx = e.clientX - r.left - stick.ox;
-    let dy = e.clientY - r.top - stick.oy;
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    if (e.pointerId === lookPointer.current) {
+      const dx = x - lookLast.current.x;
+      const dy = y - lookLast.current.y;
+      lookLast.current = { x, y };
+      if (Math.hypot(dx, dy) > 2) dragged.current = true;
+      orbitBy(controls.current, dx, dy);
+      return;
+    }
+    if (e.pointerId !== movePointer.current || !stick) return;
+    let dx = x - stick.ox;
+    let dy = y - stick.oy;
     const len = Math.hypot(dx, dy);
     if (len > 10) dragged.current = true;
     if (len > STICK_RADIUS) {
@@ -139,12 +165,16 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     setStick({ ...stick, dx, dy });
   }
   function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
-    if (pointerId.current !== e.pointerId) return;
-    pointerId.current = null;
-    controls.current.stick = { x: 0, y: 0, active: false };
+    if (e.pointerId === lookPointer.current) {
+      lookPointer.current = null;
+      setLooking(false);
+    } else if (e.pointerId === movePointer.current) {
+      movePointer.current = null;
+      controls.current.stick = { x: 0, y: 0, active: false };
+      setStick(null);
+    } else return;
     // a quick tap without a drag is a jump
     if (!dragged.current && performance.now() - pressedAt.current < 250) controls.current.jumpQueued = true;
-    setStick(null);
   }
 
   const pct = Math.round((count / ACORN_COUNT) * 100);
@@ -173,7 +203,7 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
 
       <div
         ref={frame}
-        className="meadow-frame"
+        className={`meadow-frame${looking ? " looking" : ""}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -227,7 +257,10 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
             <span className="meadow-chip">
               <kbd>Space</kbd> jump
             </span>
-            <span className="meadow-chip">drag to steer · tap to jump · scroll to zoom</span>
+            <span className="meadow-chip">
+              <kbd>Mouse</kbd> drag to look around · scroll to zoom
+            </span>
+            <span className="meadow-chip meadow-chip-touch">touch: left side moves · right side looks · tap to jump</span>
           </div>
         </div>
 

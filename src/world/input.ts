@@ -7,6 +7,14 @@ export interface Stick {
   active: boolean;
 }
 
+/** Where the player has dragged the camera to. */
+export interface Orbit {
+  /** Yaw turned since the sim last looked (radians); the sim consumes it. */
+  dyaw: number;
+  /** Elevation of the camera above the fox, PITCH_MIN..PITCH_MAX (radians). */
+  pitch: number;
+}
+
 export interface Controls {
   keys: Set<string>;
   stick: Stick;
@@ -15,13 +23,43 @@ export interface Controls {
   jumpQueued: boolean;
   /** Follow-camera distance multiplier, ZOOM_MIN..ZOOM_MAX (1 = default). */
   zoom: number;
+  orbit: Orbit;
 }
 
 export const ZOOM_MIN = 0.45;
 export const ZOOM_MAX = 2.2;
+export const PITCH_MIN = 0.1;
+export const PITCH_MAX = 1.2;
+/** The classic view: a little above and behind. */
+export const PITCH_DEFAULT = 0.47;
 
 export function createControls(): Controls {
-  return { keys: new Set(), stick: { x: 0, y: 0, active: false }, runHeld: false, jumpQueued: false, zoom: 1 };
+  return {
+    keys: new Set(),
+    stick: { x: 0, y: 0, active: false },
+    runHeld: false,
+    jumpQueued: false,
+    zoom: 1,
+    orbit: { dyaw: 0, pitch: PITCH_DEFAULT },
+  };
+}
+
+/**
+ * Drag the camera round the fox: dx (pixels) turns it, dy raises it, in the
+ * grab-the-world sense the mouse usually has in games (drag right, the world
+ * slides right; drag down, the camera climbs and looks down more).
+ */
+/** The yaw dragged since the last call; resets it. */
+export function takeOrbitTurn(c: Controls): number {
+  const turn = c.orbit.dyaw;
+  c.orbit.dyaw = 0;
+  return turn;
+}
+
+export function orbitBy(c: Controls, dx: number, dy: number): Orbit {
+  c.orbit.dyaw += dx * 0.0045;
+  c.orbit.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, c.orbit.pitch + dy * 0.004));
+  return c.orbit;
 }
 
 /** Apply a wheel delta (pixels, positive = away) to the zoom, clamped. */
