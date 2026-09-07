@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FoxParts } from "../parts/parts";
-import { ensureAudio } from "../runner/sound";
+import { MEADOW_TUNE, ensureAudio, isMeadowMusicOn, music, setMeadowMusicOn } from "../runner/sound";
 import { WorldScene } from "./WorldScene";
 import { createControls, useControls, zoomBy } from "./input";
 import { ACORN_COUNT, formatTime, generateLevel } from "./world";
@@ -29,6 +29,7 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
   const [done, setDone] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [stick, setStick] = useState<StickView | null>(null);
+  const [musicOn, setMusic] = useState(isMeadowMusicOn);
   const startAt = useRef(0);
   const frame = useRef<HTMLDivElement>(null);
   const pointerId = useRef<number | null>(null);
@@ -59,12 +60,29 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
-  // audio needs a gesture; the first key or tap unlocks both graphs
+  // audio needs a gesture: the Explore click usually counts, else the first
+  // key or tap unlocks both graphs and starts the lullaby
   useEffect(() => {
-    const unlock = () => ensureAudio();
+    const unlock = () => {
+      ensureAudio();
+      music.start(MEADOW_TUNE, isMeadowMusicOn());
+    };
+    unlock();
     window.addEventListener("keydown", unlock);
-    return () => window.removeEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("keydown", unlock);
+      music.stop();
+    };
   }, []);
+
+  function toggleMusic() {
+    ensureAudio();
+    const next = !musicOn;
+    setMeadowMusicOn(next);
+    setMusic(next);
+    if (next) music.start(MEADOW_TUNE, true);
+    else music.stop();
+  }
 
   const onPickup = useCallback((n: number) => setCount(n), []);
   const onComplete = useCallback(() => {
@@ -84,6 +102,7 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (done || e.button !== 0) return;
     ensureAudio();
+    music.start(MEADOW_TUNE, isMeadowMusicOn());
     const el = frame.current;
     if (!el) return;
     el.setPointerCapture(e.pointerId);
@@ -131,6 +150,16 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
         <span className="runner-best" aria-label="Time">
           ⏱ {formatTime(elapsed)}
         </span>
+        <button
+          type="button"
+          className={`back-btn mute-btn${musicOn ? "" : " off"}`}
+          onClick={toggleMusic}
+          aria-pressed={musicOn}
+          aria-label={musicOn ? "Turn music off" : "Turn music on"}
+          title={musicOn ? "Music on" : "Music off"}
+        >
+          🎵
+        </button>
       </header>
 
       <div

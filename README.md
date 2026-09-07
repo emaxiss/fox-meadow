@@ -79,6 +79,9 @@ turn, so steering is always relative to what you see.
 | Drag anywhere on the view | Steer on touch (push past the ring to run) |
 | Scroll wheel | Zoom the camera in and out |
 
+A quiet synthesised lullaby plays in the meadow (on by default, its own
+toggle in the header, remembered separately from the runner's music).
+
 Collect all 24 and the run ends with your time. Trees and the oak are solid.
 Rocks are platforms: jump onto one and you can stand on it and hop between
 them; bushes can be hopped over. The forest ring is the edge of the world.

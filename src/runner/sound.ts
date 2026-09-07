@@ -4,18 +4,29 @@
 // always on; music is opt-in and remembered.
 
 export const MUSIC_KEY = "create-your-own-fox:music";
+export const MEADOW_MUSIC_KEY = "create-your-own-fox:meadow-music";
 
 let ctx: AudioContext | null = null;
 let sfxBus: GainNode | null = null;
 let musicBus: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
-let musicOn = loadMusicOn();
+let musicOn = loadFlag(MUSIC_KEY, false);
+let meadowMusicOn = loadFlag(MEADOW_MUSIC_KEY, true);
 
-function loadMusicOn(): boolean {
+function loadFlag(key: string, fallback: boolean): boolean {
   try {
-    return localStorage.getItem(MUSIC_KEY) === "1";
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v === "1";
   } catch {
-    return false;
+    return fallback;
+  }
+}
+
+function saveFlag(key: string, value: boolean) {
+  try {
+    localStorage.setItem(key, value ? "1" : "0");
+  } catch {
+    // storage unavailable: ignore
   }
 }
 
@@ -47,14 +58,19 @@ export function isMusicOn(): boolean {
   return musicOn;
 }
 
-/** Remember the music preference; the caller starts/stops the loop. */
+/** Remember the runner music preference; the caller starts/stops the loop. */
 export function setMusicOn(value: boolean) {
   musicOn = value;
-  try {
-    localStorage.setItem(MUSIC_KEY, value ? "1" : "0");
-  } catch {
-    // storage unavailable: ignore
-  }
+  saveFlag(MUSIC_KEY, value);
+}
+
+/** The meadow's own preference: on by default, it is quiet. */
+export function isMeadowMusicOn(): boolean {
+  return meadowMusicOn;
+}
+export function setMeadowMusicOn(value: boolean) {
+  meadowMusicOn = value;
+  saveFlag(MEADOW_MUSIC_KEY, value);
 }
 
 function tone(
@@ -148,35 +164,100 @@ export const sfx = {
 
 /* ---------------- music ---------------- */
 
-const BPM = 150;
-const STEP = 60 / BPM / 2; // eighth note
+/** A looping tune: eighth-note steps of lead and bass frequencies (0 = rest). */
+export interface Tune {
+  bpm: number;
+  lead: number[];
+  bass: number[];
+  leadType: OscillatorType;
+  bassType: OscillatorType;
+  leadGain: number;
+  bassGain: number;
+  /** note lengths in steps */
+  leadLen: number;
+  bassLen: number;
+  drums: boolean;
+  /** music bus level for this tune */
+  level: number;
+}
+
 const N = {
   C3: 130.81, E3: 164.81, F3: 174.61, G3: 196.0, A3: 220.0,
+  C4: 261.63, E4: 329.63, G4: 392.0, A4: 440.0,
   C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880.0, C6: 1046.5,
 };
-// two-bar loop of eighths; "." is a rest
-const LEAD = [
-  N.C5, N.E5, N.G5, N.E5, N.A5, N.G5, N.E5, N.D5,
-  N.C5, N.E5, N.G5, N.A5, N.C6, N.A5, N.G5, N.E5,
-  N.D5, N.E5, N.G5, 0, N.E5, N.D5, N.C5, 0,
-  N.A5, N.G5, N.E5, N.G5, N.C6, 0, N.G5, 0,
-];
-const BASS = [
-  N.C3, 0, N.G3, 0, N.A3, 0, N.E3, 0,
-  N.F3, 0, N.C3, 0, N.G3, 0, N.G3, 0,
-  N.C3, 0, N.G3, 0, N.A3, 0, N.E3, 0,
-  N.F3, 0, N.G3, 0, N.C3, 0, N.C3, 0,
-];
+
+/** The runner's chiptune: bright, fast, drums. */
+export const RUNNER_TUNE: Tune = {
+  bpm: 150,
+  // two-bar loop of eighths; 0 is a rest
+  lead: [
+    N.C5, N.E5, N.G5, N.E5, N.A5, N.G5, N.E5, N.D5,
+    N.C5, N.E5, N.G5, N.A5, N.C6, N.A5, N.G5, N.E5,
+    N.D5, N.E5, N.G5, 0, N.E5, N.D5, N.C5, 0,
+    N.A5, N.G5, N.E5, N.G5, N.C6, 0, N.G5, 0,
+  ],
+  bass: [
+    N.C3, 0, N.G3, 0, N.A3, 0, N.E3, 0,
+    N.F3, 0, N.C3, 0, N.G3, 0, N.G3, 0,
+    N.C3, 0, N.G3, 0, N.A3, 0, N.E3, 0,
+    N.F3, 0, N.G3, 0, N.C3, 0, N.C3, 0,
+  ],
+  leadType: "square",
+  bassType: "triangle",
+  leadGain: 0.05,
+  bassGain: 0.07,
+  leadLen: 0.9,
+  bassLen: 1.8,
+  drums: true,
+  level: 0.7,
+};
+
+/** The meadow's lullaby: slow pentatonic lead, soft bass, no drums, quiet. */
+export const MEADOW_TUNE: Tune = {
+  bpm: 96,
+  lead: [
+    N.E5, 0, N.G5, 0, N.A5, 0, N.G5, 0,
+    N.E5, 0, N.D5, 0, N.C5, 0, 0, 0,
+    N.D5, 0, N.E5, 0, N.G5, 0, N.E5, 0,
+    N.D5, 0, N.C5, 0, 0, 0, 0, 0,
+    N.G5, 0, N.A5, 0, N.C6, 0, N.A5, 0,
+    N.G5, 0, N.E5, 0, N.D5, 0, 0, 0,
+    N.E5, 0, N.D5, 0, N.C5, 0, N.D5, 0,
+    N.E5, 0, 0, 0, 0, 0, 0, 0,
+  ],
+  bass: [
+    N.C3, 0, 0, 0, N.G3, 0, 0, 0,
+    N.A3, 0, 0, 0, N.E3, 0, 0, 0,
+    N.F3, 0, 0, 0, N.C3, 0, 0, 0,
+    N.G3, 0, 0, 0, N.G3, 0, 0, 0,
+    N.C3, 0, 0, 0, N.G3, 0, 0, 0,
+    N.A3, 0, 0, 0, N.E3, 0, 0, 0,
+    N.F3, 0, 0, 0, N.G3, 0, 0, 0,
+    N.C3, 0, 0, 0, N.C3, 0, 0, 0,
+  ],
+  leadType: "triangle",
+  bassType: "sine",
+  leadGain: 0.045,
+  bassGain: 0.06,
+  leadLen: 1.7,
+  bassLen: 3.6,
+  drums: false,
+  level: 0.28,
+};
 
 let musicTimer: number | null = null;
 let nextStep = 0;
 let stepIndex = 0;
+let tune: Tune = RUNNER_TUNE;
 
 function scheduleStep(at: number, i: number) {
-  const lead = LEAD[i % LEAD.length];
-  const bass = BASS[i % BASS.length];
-  if (lead) tone(lead, at, STEP * 0.9, 0.05, "square", undefined, musicBus);
-  if (bass) tone(bass, at, STEP * 1.8, 0.07, "triangle", undefined, musicBus);
+  const step = 60 / tune.bpm / 2;
+  const lead = tune.lead[i % tune.lead.length];
+  const bass = tune.bass[i % tune.bass.length];
+  if (lead) tone(lead, at, step * tune.leadLen, tune.leadGain, tune.leadType, undefined, musicBus);
+  if (bass) tone(bass, at, step * tune.bassLen, tune.bassGain, tune.bassType, undefined, musicBus);
+  if (!tune.drums) return;
   // hat every eighth, kick on the beat, snare on 2 and 4
   noise(at, 0.03, 0.02, 6000, "highpass", musicBus);
   if (i % 4 === 0) tone(150, at, 0.1, 0.1, "sine", 50, musicBus);
@@ -184,16 +265,19 @@ function scheduleStep(at: number, i: number) {
 }
 
 export const music = {
-  /** Start the loop if music is enabled (no-op otherwise or if already playing). */
-  start() {
-    if (!musicOn || !ensureAudio() || !ctx || musicTimer !== null) return;
+  /** Start a loop if `enabled` (no-op otherwise or if already playing). The
+   *  runner's tune and preference are the defaults. */
+  start(which: Tune = RUNNER_TUNE, enabled: boolean = musicOn) {
+    if (!enabled || !ensureAudio() || !ctx || !musicBus || musicTimer !== null) return;
+    tune = which;
+    musicBus.gain.setTargetAtTime(tune.level, ctx.currentTime, 0.05);
     nextStep = ctx.currentTime + 0.05;
     stepIndex = 0;
     const tickScheduler = () => {
       if (!ctx) return;
       while (nextStep < ctx.currentTime + 0.25) {
         scheduleStep(nextStep, stepIndex);
-        nextStep += STEP;
+        nextStep += 60 / tune.bpm / 2;
         stepIndex++;
       }
     };
