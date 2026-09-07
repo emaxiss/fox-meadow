@@ -24,6 +24,8 @@ export const BEAR_SPEED = 8.4;
 export const BEAR_HOME_SPEED = 4.5;
 export const BEAR_TURN_RATE = 3.2; // rad/s
 export const BEAR_WAKE_RADIUS = 2.6;
+/** How long it takes the bear to get up and work out what happened. */
+export const BEAR_WAKE_SECONDS = 1.7;
 export const BEAR_CATCH_RADIUS = 1.35;
 /** A fox this high up (a rock top) is out of reach. */
 export const BEAR_REACH_HEIGHT = 0.6;
@@ -395,17 +397,19 @@ export function formatTime(seconds: number): string {
 
 /* ---------------- the bear ---------------- */
 
-export type BearMode = "sleeping" | "chasing" | "returning";
+export type BearMode = "sleeping" | "waking" | "chasing" | "returning";
 
 export interface BearState extends Point {
   heading: number;
   mode: BearMode;
   /** Seconds spent in the current chase. */
   chaseTime: number;
+  /** Seconds since it was woken; drives the get-up animation. */
+  wakeTime: number;
   speed: number;
 }
 
-export const START_BEAR: BearState = { ...BEAR_DEN, heading: 0.9, mode: "sleeping", chaseTime: 0, speed: 0 };
+export const START_BEAR: BearState = { ...BEAR_DEN, heading: 0.9, mode: "sleeping", chaseTime: 0, wakeTime: 0, speed: 0 };
 
 function turnToward(heading: number, tx: number, tz: number, x: number, z: number, maxTurn: number) {
   const target = Math.atan2(tx - x, tz - z);
@@ -415,7 +419,8 @@ function turnToward(heading: number, tx: number, tz: number, x: number, z: numbe
 }
 
 /**
- * One tick of the bear. Asleep until the fox touches it; then it chases at a
+ * One tick of the bear. Asleep until the fox touches it; then it takes a
+ * moment to get up and see what happened (the fox's head start), chases at a
  * pace between the fox's walk and run, gives up when the fox is far or it has
  * had enough, and lumbers home to sleep. A fox up on a rock is out of reach.
  */
@@ -426,16 +431,29 @@ export function stepBear(
   level: Pick<Level, "trees" | "rocks">,
 ): { bear: BearState; caught: boolean } {
   const dist = Math.hypot(fox.x - bear.x, fox.z - bear.z);
-  let { x, z, heading, mode, chaseTime } = bear;
+  let { x, z, heading, mode, chaseTime, wakeTime } = bear;
   let speed = 0;
   let caught = false;
 
   if (mode === "sleeping") {
     if (dist < BEAR_WAKE_RADIUS) {
+      mode = "waking";
+      wakeTime = 0;
+    }
+    return { bear: { x, z, heading, mode, chaseTime, wakeTime, speed }, caught };
+  }
+
+  if (mode === "waking") {
+    wakeTime += dt;
+    // eyes open first; once it is on its feet it turns to face the fox
+    if (wakeTime > BEAR_WAKE_SECONDS * 0.45) {
+      heading = turnToward(heading, fox.x, fox.z, x, z, BEAR_TURN_RATE * dt);
+    }
+    if (wakeTime >= BEAR_WAKE_SECONDS) {
       mode = "chasing";
       chaseTime = 0;
     }
-    return { bear: { x, z, heading, mode, chaseTime, speed }, caught };
+    return { bear: { x, z, heading, mode, chaseTime, wakeTime, speed }, caught };
   }
 
   if (mode === "chasing") {
@@ -485,5 +503,5 @@ export function stepBear(
     x *= max / d;
     z *= max / d;
   }
-  return { bear: { x, z, heading, mode, chaseTime, speed }, caught };
+  return { bear: { x, z, heading, mode, chaseTime, wakeTime, speed }, caught };
 }

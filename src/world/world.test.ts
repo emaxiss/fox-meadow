@@ -22,6 +22,7 @@ import {
   BEAR_CHASE_SECONDS,
   BEAR_DEN,
   BEAR_WAKE_RADIUS,
+  BEAR_WAKE_SECONDS,
   START_BEAR,
   stepBear,
   type BearState,
@@ -218,8 +219,27 @@ describe("stepBear", () => {
     expect(r.bear).toEqual({ ...START_BEAR });
     const touching = { x: BEAR_DEN.x + BEAR_WAKE_RADIUS * 0.8, z: BEAR_DEN.z, y: 0 };
     r = tick(START_BEAR, touching);
-    expect(r.bear.mode).toBe("chasing");
+    expect(r.bear.mode).toBe("waking");
     expect(r.caught).toBe(false);
+  });
+
+  it("takes a moment to get up and face the fox before it chases", () => {
+    let b: BearState = { ...START_BEAR, mode: "waking" };
+    // the fox is behind it; it must not move or catch anyone while getting up
+    const fox = { x: BEAR_DEN.x, z: BEAR_DEN.z - 1.2, y: 0 };
+    let ticks = 0;
+    while (b.mode === "waking" && ticks < 600) {
+      const r = tick(b, fox);
+      expect(r.caught).toBe(false);
+      expect(r.bear.x).toBe(BEAR_DEN.x);
+      expect(r.bear.z).toBe(BEAR_DEN.z);
+      b = r.bear;
+      ticks++;
+    }
+    expect(b.mode).toBe("chasing");
+    expect(ticks / 60).toBeCloseTo(BEAR_WAKE_SECONDS, 1);
+    // it turned round to look at the fox (heading π points to -z)
+    expect(Math.abs(Math.atan2(Math.sin(b.heading - Math.PI), Math.cos(b.heading - Math.PI)))).toBeLessThan(0.3);
   });
 
   it("chases the fox and catches it on the ground", () => {

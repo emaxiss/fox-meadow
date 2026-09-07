@@ -263,12 +263,14 @@ snout = [
     sphere((0.42, -1.24, 2.12), 0.11, (1, 0.5, 1), 12, 8),
 ]
 finish(join(snout, "Bear_Snout"), MAT["bearSnout"])
-dark = [
-    sphere((0, -1.9, 1.55), 0.11, (1.1, 0.8, 0.9), 12, 8),   # nose
-    sphere((-0.22, -1.6, 1.74), 0.075, (1, 1, 1), 12, 8),    # eyes
-    sphere((0.22, -1.6, 1.74), 0.075, (1, 1, 1), 12, 8),
-]
-finish(join(dark, "Bear_Dark"), MAT["bearDark"])
+finish(join([sphere((0, -1.9, 1.55), 0.11, (1.1, 0.8, 0.9), 12, 8)], "Bear_Nose"), MAT["bearDark"])
+# Face parts sit at the origin; the app places them and animates the
+# expression: eyes squash shut while it sleeps, brows and an open mouth
+# appear when it is angry.
+MAT["bearMouth"] = material("bearMouth", "#5B1E22", 0.7)
+finish(join([sphere((0, 0, 0), 0.075, (1, 1, 1), 12, 8)], "Bear_Eye"), MAT["bearDark"])
+finish(join([sphere((0, 0, 0), 0.1, (1.5, 0.55, 0.45), 12, 8)], "Bear_Brow"), MAT["bearDark"])
+finish(join([sphere((0, 0, 0), 0.1, (1.5, 0.6, 1.0), 16, 10)], "Bear_Mouth"), MAT["bearMouth"])
 leg = [
     cylinder((0, 0, -0.45), 0.24, 0.9, 12),
     sphere((0, -0.06, -0.8), 0.27, (1.1, 1.3, 0.65)),

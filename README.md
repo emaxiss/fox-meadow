@@ -103,13 +103,16 @@ turn, so steering is always relative to what you see.
 A quiet synthesised lullaby plays in the meadow (on by default, its own
 toggle in the header, remembered separately from the runner's music).
 
-**The bear.** A bear sleeps in a den on the far side of the meadow. Bump it and
-it wakes and chases: faster than a walking fox, slower than a running one, so
-run. Jump onto a rock and it cannot reach you; it prowls underneath, then gives
-up and lumbers home to sleep. If it catches you, you are bonked back to the
-start (the acorns you found stay found).
+**The bear.** A bear lies asleep in a den on the far side of the meadow, eyes
+shut, snoring. Bump it and it startles awake, gets to its feet, looks about,
+then scowls and charges. That moment or two is your head start: it is faster
+than a walking fox and slower than a running one, so run. Jump onto a rock and
+it cannot reach you; it prowls underneath, then gives up and lumbers home to
+sleep. If it catches you, you are bonked back to the start (the acorns you
+found stay found).
 
-![The bear wakes up](docs/images/bear.png)
+![The bear asleep](docs/images/bear-asleep.png)
+![The bear charging](docs/images/bear.png)
 
 Collect all 24 and the run ends with your time. Trees and the oak are solid.
 Rocks are platforms: jump onto one and you can stand on it and hop between

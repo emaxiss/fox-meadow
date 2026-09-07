@@ -174,6 +174,14 @@ export const sfx = {
       tone(520, at, 0.09, 0.08, "square", 300);
     }
   },
+  /** A startled "huh?": two rising grunts. */
+  grunt() {
+    if (!ctx || !sfxOn) return;
+    const t = ctx.currentTime;
+    tone(110, t, 0.16, 0.12, "sawtooth", 150);
+    tone(150, t + 0.24, 0.2, 0.12, "sawtooth", 230);
+    noise(t + 0.24, 0.12, 0.05, 700, "bandpass");
+  },
   /** A bear's growl: low rumble with a rasp, longer than a bark. */
   growl() {
     if (!ctx || !sfxOn) return;

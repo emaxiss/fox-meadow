@@ -10,7 +10,8 @@ either one silently breaks customisation with no error.
 | --- | --- |
 | `public/models/cartoon_fox.glb` | What the app loads. z-up, ~85k tris, 1.6 MB. **Generated — do not hand-edit.** |
 | `art/blender/cartoon_fox.blend` | The editable working file |
-| `art/blender/split_sculpt_fox.py` | Rebuilds the GLB from the sculpt |
+| `art/blender/split_sculpt_fox.py` | Splits the original sculpt into editable parts |
+| `art/blender/polish_fox.py` | Refines the split sculpt and exports the game model |
 | `art/blender/sculpt-pass/` | The original sculpt plus its progress renders (~53 MB, untracked) |
 | `public/models/meadow_kit.glb` | The meadow scenery kit. y-up, 14k tris, 275 KB. **Generated — do not hand-edit.** |
 | `art/blender/build_meadow_kit.py` | Builds the kit from primitives, headless |
@@ -30,6 +31,33 @@ materials down to the 7 the app knows about.
 
 Headless is the reliable path. The Blender MCP integration only works when the
 Blender GUI is open with the add-on server started.
+
+### Fox sculpt polish
+
+The current working file includes a Blender geometry pass: fuller lower cheeks,
+rounder toes with the soles planted, and a broader tail with a lifted tip.
+Coincident normals are averaged across split material regions to keep their
+shading continuous. All 41 mesh names, seven materials, z-up coordinates and
+baked transforms are preserved.
+
+![Before and after the Blender refinement](images/fox-model-polish.png)
+
+After rebuilding the split sculpt, apply the refinement and export the game model:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b \
+  art/blender/cartoon_fox.blend --python art/blender/polish_fox.py
+```
+
+Use `-- --render-dir /tmp/fox-renders` to also render front, three-quarter and
+side views. `--blend-output` and `--glb-output` can target candidate files before
+replacing the working model.
+
+Each mesh retains its pre-polish coordinates in the `fox_polish_original`
+attribute. Repeating the script replays the same pass without compounding it.
+For subsequent manual sculpting, export those edits directly; rerunning this
+script intentionally restores its retained starting coordinates first.
+The runner uses its separate 2D drawing and is unaffected by this Blender pass.
 
 ### How the split classifies geometry
 
@@ -97,7 +125,8 @@ single `InstancedMesh`:
 | `Rock_A`, `Rock_B` | ~1 | displaced icospheres |
 | `Acorn_Nut`, `Acorn_Cap` | 0.5 tall | instanced per acorn, bob and spin per frame |
 | `Flower_Stem/_Petal/_Center`, `Clover` | ~0.4 | ground cover |
-| `Bear_Body`, `Bear_Snout`, `Bear_Dark`, `Bear_Leg` | ~2 tall | one bear; `Bear_Leg` has its origin at the hip and is placed four times |
+| `Bear_Body`, `Bear_Snout`, `Bear_Nose`, `Bear_Leg` | ~2 tall | one bear; `Bear_Leg` has its origin at the hip and is placed four times |
+| `Bear_Eye`, `Bear_Brow`, `Bear_Mouth` | face-sized | at the origin; the app places two eyes and two brows and animates the expression (shut, startled, angry) |
 
 Trees are instanced at `h / nominal` so the generator's height drives scale.
 Rebuild with:

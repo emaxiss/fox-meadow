@@ -316,21 +316,21 @@ function Puffs({ queue }: { queue: RefObject<THREE.Vector3[]> }) {
   );
 }
 
-/** "Zz" that floats over the sleeping bear, drawn once to a canvas. */
-function makeSnoreTexture() {
+/** A word drawn once to a canvas, for the "Zz" and "!" over the bear's head. */
+function makeTextTexture(text: string, fill: string) {
   const c = document.createElement("canvas");
   c.width = 128;
   c.height = 128;
   const g = c.getContext("2d");
   if (g) {
-    g.font = "800 64px 'Baloo 2', 'Figtree', sans-serif";
+    g.font = "800 72px 'Baloo 2', 'Figtree', sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.lineWidth = 8;
-    g.strokeStyle = "rgba(255,255,255,0.9)";
-    g.strokeText("Zz", 64, 68);
-    g.fillStyle = "#3A2718";
-    g.fillText("Zz", 64, 68);
+    g.lineWidth = 9;
+    g.strokeStyle = "rgba(255,255,255,0.92)";
+    g.strokeText(text, 64, 68);
+    g.fillStyle = fill;
+    g.fillText(text, 64, 68);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -344,46 +344,137 @@ const BEAR_LEGS: [number, number][] = [
   [0.52, -0.72],
 ];
 const BEAR_HIP = 0.95;
+/** How far the body sinks when it lies down, and how far the legs sprawl. */
+const LIE_DROP = 0.6;
+const LIE_SPRAWL = 1.25;
+const EYE_X = 0.22;
+const EYE_POS: [number, number, number] = [EYE_X, 1.74, 1.6];
+const BROW_POS: [number, number, number] = [0.24, 1.9, 1.6];
 
-/** The bear: kit meshes, legs swung from the hip while it moves, Zz while asleep. */
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+/** Smoothstep over [from, from + span] seconds. */
+const ease = (t: number, from: number, span: number) => {
+  const u = clamp01((t - from) / span);
+  return u * u * (3 - 2 * u);
+};
+
+/**
+ * The bear: kit meshes with legs swung from the hip while it moves. It lies
+ * down with its eyes shut while it sleeps; when woken it opens its eyes wide,
+ * gets up, looks about, and only then lowers its brows and opens its mouth.
+ */
 function Bear({ bear }: { bear: RefObject<BearState> }) {
   const { nodes } = useGLTF(KIT_URL) as unknown as { nodes: KitNodes };
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const legs = useRef<(THREE.Group | null)[]>([]);
+  const eyes = useRef<(THREE.Mesh | null)[]>([]);
+  const brows = useRef<(THREE.Mesh | null)[]>([]);
+  const mouth = useRef<THREE.Mesh>(null);
   const snore = useRef<THREE.Sprite>(null);
+  const shout = useRef<THREE.Sprite>(null);
   const phase = useRef(0);
-  const snoreTex = useMemo(() => makeSnoreTexture(), []);
+  const lie = useRef(1);
+  const snoreTex = useMemo(() => makeTextTexture("Zz", "#3A2718"), []);
+  const shoutTex = useMemo(() => makeTextTexture("!", "#E0453A"), []);
 
   useFrame(({ clock }, delta) => {
     const b = bear.current;
     const g = root.current;
     if (!g) return;
     const t = clock.getElapsedTime();
-    g.position.set(b.x, groundHeight(b.x, b.z) - 0.05, b.z);
+    const dt = Math.min(delta, 0.05);
+    const w = b.wakeTime;
+    const waking = b.mode === "waking";
+    const asleep = b.mode === "sleeping";
+
+    // lying down <-> standing, eased so going back to sleep is not a snap
+    const lieGoal = asleep ? 1 : waking ? 1 - ease(w, 0.3, 0.6) : 0;
+    lie.current += (lieGoal - lie.current) * (1 - Math.exp(-7 * dt));
+    const L = lie.current;
+
+    g.position.set(b.x, groundHeight(b.x, b.z) - 0.05 - LIE_DROP * L, b.z);
     g.rotation.y = b.heading;
     const moving = b.speed > 0.1;
-    if (moving) phase.current += (b.speed / 2.6) * Math.PI * 2 * Math.min(delta, 0.05);
+    if (moving) phase.current += (b.speed / 2.6) * Math.PI * 2 * dt;
     legs.current.forEach((leg, i) => {
       if (!leg) return;
       const dir = i === 0 || i === 3 ? 1 : -1;
-      leg.rotation.x = moving ? dir * Math.sin(phase.current) * 0.55 : 0;
+      const swing = moving ? dir * Math.sin(phase.current) * 0.55 : 0;
+      // lying: front paws stretch forward, hind legs splay out to the sides
+      const front = i < 2;
+      const side = i % 2 === 0 ? -1 : 1;
+      leg.rotation.x = swing * (1 - L) + (front ? -LIE_SPRAWL : 0.35) * L;
+      leg.rotation.z = front ? 0 : side * LIE_SPRAWL * L;
     });
+
     const bd = body.current;
     if (bd) {
-      const breathe = b.mode === "sleeping" ? 1 + 0.03 * Math.sin(t * 1.6) : 1;
+      const breathe = asleep ? 1 + 0.03 * Math.sin(t * 1.6) : 1;
       const bob = moving ? 0.06 * Math.abs(Math.sin(phase.current)) : 0;
       bd.scale.set(1, breathe, 1);
       bd.position.y = bob;
-      // a lumbering roll while it runs
+      // head dips to the ground while lying; a lumbering roll while it runs
+      bd.rotation.x = 0.2 * L;
       bd.rotation.z = moving ? 0.06 * Math.sin(phase.current) : 0;
+      // "what was that?": glances left and right while getting up
+      const look = waking ? ease(w, 0.45, 0.2) * (1 - ease(w, 1.05, 0.25)) : 0;
+      bd.rotation.y = look * 0.4 * Math.sin((w - 0.45) * 10);
     }
+
+    // face: shut while asleep, wide when startled, narrowed under angry brows
+    let eyeW = 1;
+    let eyeH = 1;
+    let angry = 0;
+    if (asleep) {
+      eyeW = 1.1;
+      eyeH = 0.16;
+    } else if (waking) {
+      const open = ease(w, 0, 0.18);
+      const startled = 1.55 * (1 - ease(w, 1.0, 0.45));
+      eyeW = 1.1 + (Math.max(1, startled) - 1.1) * open;
+      eyeH = 0.16 + (Math.max(1, startled) - 0.16) * open;
+      angry = ease(w, 1.15, 0.4);
+    } else if (b.mode === "chasing") {
+      angry = 1;
+    } else {
+      // trudging home: tired half-closed eyes
+      eyeH = 0.6;
+    }
+    if (angry > 0) eyeH *= 1 - 0.25 * angry;
+    eyes.current.forEach((eye) => eye?.scale.set(eyeW, eyeH, 1));
+    brows.current.forEach((brow, i) => {
+      if (!brow) return;
+      const side = i === 0 ? -1 : 1;
+      brow.visible = angry > 0.01;
+      brow.scale.setScalar(angry);
+      brow.position.set(side * BROW_POS[0], BROW_POS[1] - 0.05 * angry, BROW_POS[2]);
+      // inner ends down: from the front, +z rotation lifts the outer end of the right brow
+      brow.rotation.z = side * 0.55 * angry;
+    });
+    const m = mouth.current;
+    if (m) {
+      const startled = waking ? ease(w, 0.05, 0.15) * (1 - ease(w, 1.0, 0.3)) : 0;
+      const roar = angry * (1 + 0.2 * Math.sin(t * 7));
+      const open = Math.max(startled * 0.55, roar);
+      m.visible = open > 0.02;
+      m.scale.set(startled > roar ? 0.6 : 1, open, 1);
+    }
+
     const z = snore.current;
     if (z) {
-      z.visible = b.mode === "sleeping";
-      z.position.set(0.4, 2.5 + 0.15 * Math.sin(t * 1.6), -0.6);
+      z.visible = asleep;
+      z.position.set(0.55, 2.15 + 0.15 * Math.sin(t * 1.6), 0.7);
       const k = 0.55 + 0.08 * Math.sin(t * 1.6 + 1);
       z.scale.set(k, k, 1);
+    }
+    const s = shout.current;
+    if (s) {
+      const pop = waking ? ease(w, 0.05, 0.15) * (1 - ease(w, 1.0, 0.2)) : 0;
+      s.visible = pop > 0.02;
+      const k = 0.75 * pop;
+      s.scale.set(k, k, 1);
+      s.position.set(0.85, 2.3 + 0.08 * Math.sin(t * 5), 1.15);
     }
   });
 
@@ -392,7 +483,38 @@ function Bear({ bear }: { bear: RefObject<BearState> }) {
       <group ref={body}>
         <mesh geometry={nodes.Bear_Body.geometry} material={nodes.Bear_Body.material} castShadow />
         <mesh geometry={nodes.Bear_Snout.geometry} material={nodes.Bear_Snout.material} castShadow />
-        <mesh geometry={nodes.Bear_Dark.geometry} material={nodes.Bear_Dark.material} />
+        <mesh geometry={nodes.Bear_Nose.geometry} material={nodes.Bear_Nose.material} />
+        {[-1, 1].map((side, i) => (
+          <mesh
+            key={`eye${side}`}
+            ref={(el) => {
+              eyes.current[i] = el;
+            }}
+            geometry={nodes.Bear_Eye.geometry}
+            material={nodes.Bear_Eye.material}
+            position={[side * EYE_POS[0], EYE_POS[1], EYE_POS[2]]}
+          />
+        ))}
+        {[-1, 1].map((side, i) => (
+          <mesh
+            key={`brow${side}`}
+            ref={(el) => {
+              brows.current[i] = el;
+            }}
+            geometry={nodes.Bear_Brow.geometry}
+            material={nodes.Bear_Brow.material}
+            position={[side * BROW_POS[0], BROW_POS[1], BROW_POS[2]]}
+            visible={false}
+          />
+        ))}
+        <mesh
+          ref={mouth}
+          geometry={nodes.Bear_Mouth.geometry}
+          material={nodes.Bear_Mouth.material}
+          position={[0, 1.29, 1.8]}
+          rotation={[0.5, 0, 0]}
+          visible={false}
+        />
       </group>
       {BEAR_LEGS.map(([x, z], i) => (
         <group
@@ -407,6 +529,9 @@ function Bear({ bear }: { bear: RefObject<BearState> }) {
       ))}
       <sprite ref={snore} scale={[0.6, 0.6, 1]}>
         <spriteMaterial map={snoreTex} transparent depthWrite={false} />
+      </sprite>
+      <sprite ref={shout} scale={[0.75, 0.75, 1]} visible={false}>
+        <spriteMaterial map={shoutTex} transparent depthWrite={false} />
       </sprite>
     </group>
   );
@@ -455,11 +580,15 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
   // dev-only: lets a script drop the fox somewhere (screenshots, bug repros)
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    const w = window as unknown as { __meadow?: { teleport: (x: number, z: number) => void } };
+    const w = window as unknown as {
+      __meadow?: { teleport: (x: number, z: number, heading?: number) => void; bear: () => BearState };
+    };
     w.__meadow = {
-      teleport: (x, z) => {
-        player.current = { ...player.current, x, z, y: 0, vy: 0, ground: 0 };
+      teleport: (x, z, heading = player.current.heading) => {
+        player.current = { ...player.current, x, z, heading, y: 0, vy: 0, ground: 0 };
+        camYaw.current = heading;
       },
+      bear: () => bear.current,
     };
     return () => {
       delete w.__meadow;
@@ -489,6 +618,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
       bear.current = r.bear;
       if (r.bear.mode !== before) {
         callbacks.current.onBear?.(r.bear.mode);
+        if (r.bear.mode === "waking") sfx.grunt();
         if (r.bear.mode === "chasing") {
           sfx.growl();
           lastGrowl.current = t;

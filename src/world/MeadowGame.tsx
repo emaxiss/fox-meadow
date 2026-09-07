@@ -202,6 +202,11 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
             </div>
           </div>
           <span className="meadow-chip meadow-title">The Meadow · Morning</span>
+          {bearMode === "waking" && (
+            <span className="meadow-chip meadow-alert" role="status">
+              🐻 Uh oh... it is waking up!
+            </span>
+          )}
           {bearMode === "chasing" && (
             <span className="meadow-chip meadow-alert" role="status">
               🐻 Run! Get on a rock!

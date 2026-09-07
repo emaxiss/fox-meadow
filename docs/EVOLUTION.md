@@ -188,6 +188,13 @@ a fox on a rock (it waits underneath rather than orbiting, which the first
 version did), gives up on a long chase and goes home. Being caught sends the
 fox back to the start. All of it is pure logic in `stepBear`, tested.
 
+It then learned to act the part. The kit's face pieces were split out (eye,
+brow, mouth, nose) so the app can pose them: it lies down with its eyes squashed
+shut while it sleeps, and waking is a `waking` state of its own, 1.7 s during
+which it cannot move or catch: eyes snap wide with a "!", it stands, glances
+left and right, and only then drops its brows and opens its mouth to charge.
+The pause doubles as the fox's head start.
+
 **A lobby.** With two games, the builder was no longer the natural front door.
 The app now opens on the fox itself with five tiles: Play, Explore, Customize,
 My foxes, Settings. Settings collected the sound switches that had been living
