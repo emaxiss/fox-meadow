@@ -349,6 +349,7 @@ const BEAR_HIP = 0.95;
 /** How far the body sinks when it lies down, and how far the legs sprawl. */
 const LIE_DROP = 0.6;
 const LIE_SPRAWL = 1.25;
+const LIE_TUCK = 1.5;
 const EYE_X = 0.22;
 const EYE_POS: [number, number, number] = [EYE_X, 1.74, 1.6];
 const BROW_POS: [number, number, number] = [0.24, 1.9, 1.6];
@@ -403,11 +404,9 @@ function Bear({ bear }: { bear: RefObject<BearState> }) {
       if (!leg) return;
       const dir = i === 0 || i === 3 ? 1 : -1;
       const swing = moving ? dir * Math.sin(phase.current) * 0.55 : 0;
-      // lying: front paws stretch forward, hind legs splay out to the sides
+      // lying: front paws stretch out ahead, hind legs fold up under the belly
       const front = i < 2;
-      const side = i % 2 === 0 ? -1 : 1;
-      leg.rotation.x = swing * (1 - L) + (front ? -LIE_SPRAWL : 0.35) * L;
-      leg.rotation.z = front ? 0 : side * LIE_SPRAWL * L;
+      leg.rotation.x = swing * (1 - L) + (front ? -LIE_SPRAWL : -LIE_TUCK) * L;
     });
 
     const bd = body.current;
