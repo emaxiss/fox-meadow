@@ -3,7 +3,7 @@ import type { FoxParts } from "../parts/parts";
 import { MEADOW_TUNE, ensureAudio, isMeadowMusicOn, music, setMeadowMusicOn } from "../runner/sound";
 import { WorldScene } from "./WorldScene";
 import { createControls, useControls, zoomBy } from "./input";
-import { ACORN_COUNT, formatTime, generateLevel } from "./world";
+import { ACORN_COUNT, formatTime, generateLevel, type BearMode } from "./world";
 
 /**
  * The explore game: wander the meadow with the saved fox and collect every
@@ -30,6 +30,9 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
   const [elapsed, setElapsed] = useState(0);
   const [stick, setStick] = useState<StickView | null>(null);
   const [musicOn, setMusic] = useState(isMeadowMusicOn);
+  const [bearMode, setBearMode] = useState<BearMode>("sleeping");
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef(0);
   const startAt = useRef(0);
   const frame = useRef<HTMLDivElement>(null);
   const pointerId = useRef<number | null>(null);
@@ -85,6 +88,12 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
   }
 
   const onPickup = useCallback((n: number) => setCount(n), []);
+  const onBear = useCallback((mode: BearMode) => setBearMode(mode), []);
+  const onCaught = useCallback(() => {
+    setToast("🐻 The bear got you! Back to the start");
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2400);
+  }, []);
   const onComplete = useCallback(() => {
     setElapsed((performance.now() - startAt.current) / 1000);
     setDone(true);
@@ -178,6 +187,8 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
           paused={done}
           onPickup={onPickup}
           onComplete={onComplete}
+          onBear={onBear}
+          onCaught={onCaught}
         />
 
         <div className="meadow-hud" aria-live="polite">
@@ -191,6 +202,16 @@ export function MeadowGame({ parts, onExit }: { parts: FoxParts; onExit: () => v
             </div>
           </div>
           <span className="meadow-chip meadow-title">The Meadow · Morning</span>
+          {bearMode === "chasing" && (
+            <span className="meadow-chip meadow-alert" role="status">
+              🐻 Run! Get on a rock!
+            </span>
+          )}
+          {toast && (
+            <span className="meadow-chip meadow-toast" role="status">
+              {toast}
+            </span>
+          )}
           <div className="meadow-keys">
             <span className="meadow-chip">
               <kbd>W A S D</kbd> wander

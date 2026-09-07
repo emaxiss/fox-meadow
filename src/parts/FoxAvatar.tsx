@@ -1,3 +1,4 @@
+import { AccessoryGraphic } from "./AccessoryIcon";
 import type { JSX } from "react";
 import {
   type FoxParts,
@@ -540,6 +541,7 @@ export function FoxAvatar({
       <g key={`body-${parts.body}`} className={pop}>
         <Body shape={parts.body} p={p} />
       </g>
+      <g transform="translate(205 185) scale(.65)"><AccessoryGraphic id={parts.bodyAccessory} color={parts.accessoryColor} /></g>
       {fluffy && (
         <g key="floof" className={pop}>
           <ChestFloof p={p} />
@@ -555,6 +557,8 @@ export function FoxAvatar({
       <g key={`head-${parts.head}`} className={pop}>
         <Head shape={parts.head} p={p} />
       </g>
+      <g transform="translate(124 -3) scale(.72 .6)"><AccessoryGraphic id={parts.hat} color={parts.accessoryColor} /></g>
+      <g transform="translate(130 169) scale(.6)"><AccessoryGraphic id={parts.neckwear} color={parts.accessoryColor} /></g>
       {/* muzzle + blush sit on every head */}
       <ellipse cx="160" cy="143" rx="29" ry="19" fill={p.belly} />
       {blush && (

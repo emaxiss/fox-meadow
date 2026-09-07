@@ -241,6 +241,41 @@ leaves.append(cylinder((0, 0, 0.06), 0.015, 0.12, 5))
 finish(join(leaves, "Clover"), MAT["clover"])
 
 
+# ---------- bear ----------
+# Chunky and round, ~2 tall. Faces -Y like the fox (three.js +z after export).
+# Legs are a separate mesh with its origin at the hip so the app can swing them.
+
+MAT["bearFur"] = material("bearFur", "#6B4A33")
+MAT["bearSnout"] = material("bearSnout", "#CDA981")
+MAT["bearDark"] = material("bearDark", "#2A1F1A", 0.6)
+
+body = [
+    sphere((0, 0, 1.2), 0.9, (1.15, 1.4, 0.85)),      # torso
+    sphere((0, 0.35, 1.65), 0.55, (1.0, 1.0, 0.8)),   # hump
+    sphere((0, -1.1, 1.6), 0.62),                     # head
+    sphere((-0.42, -1.15, 2.12), 0.2),                # ears
+    sphere((0.42, -1.15, 2.12), 0.2),
+]
+blob(body, "Bear_Body", MAT["bearFur"], voxel=0.12, smooth=4, ratio=0.4)
+snout = [
+    sphere((0, -1.62, 1.45), 0.3, (1.0, 0.8, 0.8), 16, 12),
+    sphere((-0.42, -1.24, 2.12), 0.11, (1, 0.5, 1), 12, 8),
+    sphere((0.42, -1.24, 2.12), 0.11, (1, 0.5, 1), 12, 8),
+]
+finish(join(snout, "Bear_Snout"), MAT["bearSnout"])
+dark = [
+    sphere((0, -1.9, 1.55), 0.11, (1.1, 0.8, 0.9), 12, 8),   # nose
+    sphere((-0.22, -1.6, 1.74), 0.075, (1, 1, 1), 12, 8),    # eyes
+    sphere((0.22, -1.6, 1.74), 0.075, (1, 1, 1), 12, 8),
+]
+finish(join(dark, "Bear_Dark"), MAT["bearDark"])
+leg = [
+    cylinder((0, 0, -0.45), 0.24, 0.9, 12),
+    sphere((0, -0.06, -0.8), 0.27, (1.1, 1.3, 0.65)),
+]
+blob(leg, "Bear_Leg", MAT["bearFur"], voxel=0.06, smooth=3, ratio=0.4)
+
+
 # ---------- export ----------
 
 for o in bpy.data.objects:

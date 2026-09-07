@@ -1135,6 +1135,40 @@ html, body, #root {
   color: white;
 }
 
+.meadow-alert,
+.meadow-toast {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: center;
+  align-self: start;
+  margin-top: 8px;
+  font-size: 15px;
+  padding: 10px 16px;
+  animation: alert-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.meadow-alert {
+  background: #B3452E;
+  color: white;
+  animation: alert-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both, alert-pulse 900ms ease-in-out 260ms infinite;
+}
+.meadow-toast {
+  grid-row: 2;
+  align-self: center;
+  background: rgba(58, 39, 24, 0.9);
+  color: white;
+}
+@keyframes alert-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes alert-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meadow-alert, .meadow-toast { animation: none; }
+}
+
 .meadow-keys {
   grid-column: 1 / -1;
   grid-row: 3;
@@ -1544,4 +1578,15 @@ html, body, #root {
 }
 @media (prefers-reduced-motion: reduce) {
   .switch, .switch-knob { transition: none; }
+}
+
+.accessory-hint {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .module-tabs { gap: 2px; }
+  .module-tab { padding: 8px 10px; font-size: 15px; }
 }

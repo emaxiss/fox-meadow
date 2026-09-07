@@ -23,6 +23,9 @@ likes doing that.
 body, head, legs and tail shapes; eight eye styles; four mouth shapes; blush
 shapes; 14 fur colours with separate palettes for tail, ears, paws and blush.
 The Face tab glides the camera into a head-only close-up for detail work.
+The **Accessories** tab adds party hats, top hats, head bows, bow ties, bandanas
+and backpacks. Mix one from each group and choose an accessory color; your
+outfit appears in the lobby, collection, runner and meadow.
 
 **A collection.** Every save adds a new fox rather than overwriting the last, so
 editing one and saving keeps both. The **My foxes** screen lists them as wide
@@ -54,8 +57,9 @@ so the browser's own back/close is the exit, and every screen has a Lobby button
 
 ### Avatar maker
 
-Work through the three tabs — **Body**, **Face**, **Colors** — and the preview
-updates live. **Surprise me!** randomises everything. **Save my fox** adds it to
+Work through the four tabs — **Body**, **Face**, **Accessories**, **Colors** — and the preview
+updates live. **Surprise me!** randomises everything, including accessories. Choose **None**
+in an accessory group to take that item off. **Save my fox** adds it to
 your collection. **Play!** takes it straight to the runner and **Explore** into
 the meadow, neither one saving a new fox.
 
@@ -98,6 +102,14 @@ turn, so steering is always relative to what you see.
 
 A quiet synthesised lullaby plays in the meadow (on by default, its own
 toggle in the header, remembered separately from the runner's music).
+
+**The bear.** A bear sleeps in a den on the far side of the meadow. Bump it and
+it wakes and chases: faster than a walking fox, slower than a running one, so
+run. Jump onto a rock and it cannot reach you; it prowls underneath, then gives
+up and lumbers home to sleep. If it catches you, you are bonked back to the
+start (the acorns you found stay found).
+
+![The bear wakes up](docs/images/bear.png)
 
 Collect all 24 and the run ends with your time. Trees and the oak are solid.
 Rocks are platforms: jump onto one and you can stand on it and hop between

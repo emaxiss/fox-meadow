@@ -94,3 +94,10 @@ it("describeParts lists every attribute with labels and colour swatches", () => 
   expect(d.colors.find((c) => c.label === "Ears")?.value).toBe("Match (Ocean)");
   expect(d.colors.every((c) => c.swatch)).toBe(true);
 });
+
+it("loads older foxes without wearables and sanitizes invalid accessory data", () => {
+  expect(sanitizeParts({ name: "Old friend", furColor: "mint" })).toMatchObject({
+    name: "Old friend", furColor: "mint", hat: "none", neckwear: "none", bodyAccessory: "none", accessoryColor: "rose",
+  });
+  expect(sanitizeParts({ hat: "missing", neckwear: 42, bodyAccessory: null, accessoryColor: "invalid" })).toEqual(DEFAULT_PARTS);
+});

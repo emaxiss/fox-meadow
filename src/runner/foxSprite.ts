@@ -11,6 +11,7 @@ import {
   findPawColor,
   findBlushColor,
 } from "../parts/parts";
+import { ACCESSORY_ART } from "../parts/accessoryArt";
 import type { FoxPose } from "./pose";
 
 const INK = "#3A2718";
@@ -259,6 +260,20 @@ function drawNose(ctx: CanvasRenderingContext2D, style: string, x: number, y: nu
   ctx.fill();
 }
 
+function drawAccessory(ctx: CanvasRenderingContext2D, id: string, color: string, x: number, y: number, width: number, height = width) {
+  const art = ACCESSORY_ART[id];
+  if (!art) return;
+  const palette = { ...findFurColor(color), trim: "#FFF0CB" };
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(width / 100, height / 100);
+  for (const path of art) {
+    ctx.fillStyle = palette[path.fill];
+    ctx.fill(new Path2D(path.d));
+  }
+  ctx.restore();
+}
+
 /** Draw the fox with its feet at (0,0), facing +x. ~100px tall. */
 export function drawFox(ctx: CanvasRenderingContext2D, parts: FoxParts, pose: FoxPose) {
   const p = paletteFor(parts);
@@ -308,6 +323,9 @@ export function drawFox(ctx: CanvasRenderingContext2D, parts: FoxParts, pose: Fo
     ctx.closePath();
     ctx.fill();
   }
+
+  drawAccessory(ctx, parts.bodyAccessory, parts.accessoryColor, -23, bodyY - bodyRy - 19, 32, 35);
+  drawAccessory(ctx, parts.neckwear, parts.accessoryColor, bodyRx * 0.52, bodyY - bodyRy * 0.5, 23);
 
   // head group pivots at the neck
   ctx.save();
@@ -409,6 +427,7 @@ export function drawFox(ctx: CanvasRenderingContext2D, parts: FoxParts, pose: Fo
   ctx.beginPath();
   ctx.arc(20, -27, 8, Math.PI * 1.2, Math.PI * 1.75);
   ctx.stroke();
+  drawAccessory(ctx, parts.hat, parts.accessoryColor, -10, -14 - headRy - 29, 32);
   ctx.restore();
 
   ctx.restore();

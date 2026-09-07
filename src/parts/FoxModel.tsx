@@ -13,6 +13,8 @@ import {
   findBlushColor,
 } from "./parts";
 
+import { attachAccessories } from "./accessories3D";
+
 const MODEL_URL = "/models/cartoon_fox.glb";
 
 /**
@@ -615,7 +617,7 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
     // fur: fluffy extras
     const fluffy = parts.fur === "fluffy";
     apply(n("Chest"), (c) => (c.visible = fluffy));
-    apply(n("HairTuft"), (c) => (c.visible = fluffy));
+    apply(n("HairTuft"), (c) => (c.visible = fluffy && parts.hat !== "party" && parts.hat !== "tophat"));
 
     // eyes: reshape the lid caps per expression, then scale the whole stack
     // with the head shape (and any expression size) around the eye centre
@@ -733,10 +735,12 @@ export function FoxModel({ parts, motion }: { parts: FoxParts; motion?: RefObjec
     setScaleComposed(n("Nose"), headScale, headA, noseScale, anchor("Nose", "center"), lift);
   }, [nodes, parts]);
 
+  useEffect(() => attachAccessories(nodes, parts), [nodes, parts]);
+
   // idle motion + part-change pop
   const whole = useRef<THREE.Group>(null);
   const popT = useRef(1);
-  const sig = `${parts.body}|${parts.head}|${parts.ears}|${parts.legs}|${parts.tail}|${parts.fur}|${parts.eyes}|${parts.nose}|${parts.mouth}`;
+  const sig = `${parts.body}|${parts.head}|${parts.ears}|${parts.legs}|${parts.tail}|${parts.fur}|${parts.eyes}|${parts.nose}|${parts.mouth}|${parts.hat}|${parts.neckwear}|${parts.bodyAccessory}`;
   const prevSig = useRef(sig);
 
   useFrame(({ clock }, delta) => {

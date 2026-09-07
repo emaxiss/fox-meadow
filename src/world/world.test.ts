@@ -19,6 +19,12 @@ import {
   stepPlayer,
   toWorldMove,
   START_PLAYER,
+  BEAR_CHASE_SECONDS,
+  BEAR_DEN,
+  BEAR_WAKE_RADIUS,
+  START_BEAR,
+  stepBear,
+  type BearState,
 } from "./world";
 import { ZOOM_MAX, ZOOM_MIN, createControls, readControls, zoomBy } from "./input";
 
@@ -66,6 +72,13 @@ describe("generateLevel", () => {
     for (const b of level.bushes) expect(distanceToPath(b.x, b.z, level.path)).toBeGreaterThan(PATH_HALF_WIDTH + 1);
     expect(level.bushes.length).toBeGreaterThan(20);
     expect(level.landmark).toEqual(LANDMARK);
+  });
+
+  it("keeps the bear's den clear", () => {
+    expect(level.den).toEqual(BEAR_DEN);
+    for (const t of level.trees) expect(Math.hypot(t.x - BEAR_DEN.x, t.z - BEAR_DEN.z)).toBeGreaterThan(6);
+    for (const r of level.rocks) expect(Math.hypot(r.x - BEAR_DEN.x, r.z - BEAR_DEN.z)).toBeGreaterThan(4);
+    for (const a of level.acorns) expect(Math.hypot(a.x - BEAR_DEN.x, a.z - BEAR_DEN.z)).toBeGreaterThan(3);
   });
 });
 
@@ -191,5 +204,69 @@ describe("controls", () => {
     c.jumpQueued = true;
     expect(readControls(c).jump).toBe(true);
     expect(readControls(c).jump).toBe(false);
+  });
+});
+
+describe("stepBear", () => {
+  const empty = { trees: [], rocks: [] };
+  const far = { x: 0, z: 0, y: 0 };
+  const tick = (b: typeof START_BEAR, fox: { x: number; z: number; y: number }) => stepBear(b, fox, 1 / 60, empty);
+
+  it("sleeps until the fox touches it", () => {
+    let r = tick(START_BEAR, far);
+    expect(r.bear.mode).toBe("sleeping");
+    expect(r.bear).toEqual({ ...START_BEAR });
+    const touching = { x: BEAR_DEN.x + BEAR_WAKE_RADIUS * 0.8, z: BEAR_DEN.z, y: 0 };
+    r = tick(START_BEAR, touching);
+    expect(r.bear.mode).toBe("chasing");
+    expect(r.caught).toBe(false);
+  });
+
+  it("chases the fox and catches it on the ground", () => {
+    let b: BearState = { ...START_BEAR, mode: "chasing" };
+    const fox = { x: BEAR_DEN.x + 6, z: BEAR_DEN.z, y: 0 };
+    const start = Math.hypot(fox.x - b.x, fox.z - b.z);
+    let caught = false;
+    for (let i = 0; i < 240 && !caught; i++) {
+      const r = tick(b, fox);
+      b = r.bear;
+      caught = r.caught;
+    }
+    expect(caught).toBe(true);
+    expect(Math.hypot(fox.x - b.x, fox.z - b.z)).toBeLessThan(start);
+    expect(b.mode).toBe("returning");
+  });
+
+  it("cannot reach a fox standing on a rock", () => {
+    let b: BearState = { ...START_BEAR, mode: "chasing" };
+    const fox = { x: BEAR_DEN.x + 3, z: BEAR_DEN.z, y: 1.1 };
+    let caught = false;
+    for (let i = 0; i < 120; i++) {
+      const r = tick(b, fox);
+      b = r.bear;
+      caught ||= r.caught;
+    }
+    expect(caught).toBe(false);
+    // it waits at the rock rather than orbiting it
+    expect(Math.hypot(fox.x - b.x, fox.z - b.z)).toBeLessThan(2.6);
+    expect(b.speed).toBe(0);
+  });
+
+  it("gives up on a long chase and goes home to sleep", () => {
+    let b: BearState = { ...START_BEAR, mode: "chasing", x: BEAR_DEN.x + 4, z: BEAR_DEN.z + 4 };
+    // a fox it can never reach, hovering just outside the catch radius on a rock
+    for (let i = 0; i < Math.ceil(BEAR_CHASE_SECONDS * 60) + 5; i++) {
+      b = tick(b, { x: b.x + 2, z: b.z, y: 1.1 }).bear;
+    }
+    expect(b.mode).toBe("returning");
+    for (let i = 0; i < 60 * 25 && b.mode !== "sleeping"; i++) b = tick(b, far).bear;
+    expect(b.mode).toBe("sleeping");
+    expect(Math.hypot(b.x - BEAR_DEN.x, b.z - BEAR_DEN.z)).toBeLessThan(0.6);
+  });
+
+  it("gives up when the fox gets far away", () => {
+    let b: BearState = { ...START_BEAR, mode: "chasing" };
+    b = tick(b, { x: BEAR_DEN.x + 30, z: BEAR_DEN.z, y: 0 }).bear;
+    expect(b.mode).toBe("returning");
   });
 });

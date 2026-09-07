@@ -16,9 +16,13 @@ import {
   groundHeight,
   stepPlayer,
   toWorldMove,
+  type BearMode,
+  type BearState,
   type Level,
   type PlayerState,
+  START_BEAR,
   START_PLAYER,
+  stepBear,
 } from "./world";
 import { readControls, type Controls } from "./input";
 import { playFanfare, playPickup } from "./audio";
@@ -312,6 +316,102 @@ function Puffs({ queue }: { queue: RefObject<THREE.Vector3[]> }) {
   );
 }
 
+/** "Zz" that floats over the sleeping bear, drawn once to a canvas. */
+function makeSnoreTexture() {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext("2d");
+  if (g) {
+    g.font = "800 64px 'Baloo 2', 'Figtree', sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.lineWidth = 8;
+    g.strokeStyle = "rgba(255,255,255,0.9)";
+    g.strokeText("Zz", 64, 68);
+    g.fillStyle = "#3A2718";
+    g.fillText("Zz", 64, 68);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const BEAR_LEGS: [number, number][] = [
+  [-0.5, 0.7],
+  [0.5, 0.7],
+  [-0.52, -0.72],
+  [0.52, -0.72],
+];
+const BEAR_HIP = 0.95;
+
+/** The bear: kit meshes, legs swung from the hip while it moves, Zz while asleep. */
+function Bear({ bear }: { bear: RefObject<BearState> }) {
+  const { nodes } = useGLTF(KIT_URL) as unknown as { nodes: KitNodes };
+  const root = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
+  const legs = useRef<(THREE.Group | null)[]>([]);
+  const snore = useRef<THREE.Sprite>(null);
+  const phase = useRef(0);
+  const snoreTex = useMemo(() => makeSnoreTexture(), []);
+
+  useFrame(({ clock }, delta) => {
+    const b = bear.current;
+    const g = root.current;
+    if (!g) return;
+    const t = clock.getElapsedTime();
+    g.position.set(b.x, groundHeight(b.x, b.z) - 0.05, b.z);
+    g.rotation.y = b.heading;
+    const moving = b.speed > 0.1;
+    if (moving) phase.current += (b.speed / 2.6) * Math.PI * 2 * Math.min(delta, 0.05);
+    legs.current.forEach((leg, i) => {
+      if (!leg) return;
+      const dir = i === 0 || i === 3 ? 1 : -1;
+      leg.rotation.x = moving ? dir * Math.sin(phase.current) * 0.55 : 0;
+    });
+    const bd = body.current;
+    if (bd) {
+      const breathe = b.mode === "sleeping" ? 1 + 0.03 * Math.sin(t * 1.6) : 1;
+      const bob = moving ? 0.06 * Math.abs(Math.sin(phase.current)) : 0;
+      bd.scale.set(1, breathe, 1);
+      bd.position.y = bob;
+      // a lumbering roll while it runs
+      bd.rotation.z = moving ? 0.06 * Math.sin(phase.current) : 0;
+    }
+    const z = snore.current;
+    if (z) {
+      z.visible = b.mode === "sleeping";
+      z.position.set(0.4, 2.5 + 0.15 * Math.sin(t * 1.6), -0.6);
+      const k = 0.55 + 0.08 * Math.sin(t * 1.6 + 1);
+      z.scale.set(k, k, 1);
+    }
+  });
+
+  return (
+    <group ref={root}>
+      <group ref={body}>
+        <mesh geometry={nodes.Bear_Body.geometry} material={nodes.Bear_Body.material} castShadow />
+        <mesh geometry={nodes.Bear_Snout.geometry} material={nodes.Bear_Snout.material} castShadow />
+        <mesh geometry={nodes.Bear_Dark.geometry} material={nodes.Bear_Dark.material} />
+      </group>
+      {BEAR_LEGS.map(([x, z], i) => (
+        <group
+          key={i}
+          position={[x, BEAR_HIP, z]}
+          ref={(el) => {
+            legs.current[i] = el;
+          }}
+        >
+          <mesh geometry={nodes.Bear_Leg.geometry} material={nodes.Bear_Leg.material} castShadow />
+        </group>
+      ))}
+      <sprite ref={snore} scale={[0.6, 0.6, 1]}>
+        <spriteMaterial map={snoreTex} transparent depthWrite={false} />
+      </sprite>
+    </group>
+  );
+}
+
 export interface WorldSceneProps {
   parts: FoxParts;
   level: Level;
@@ -321,9 +421,13 @@ export interface WorldSceneProps {
   paused: boolean;
   onPickup: (count: number) => void;
   onComplete: () => void;
+  /** The bear woke, gave up, or went back to sleep. */
+  onBear?: (mode: BearMode) => void;
+  /** The bear got the fox: it is back at the start. */
+  onCaught?: () => void;
 }
 
-function Sim({ parts, level, controls, collected, paused, onPickup, onComplete }: WorldSceneProps) {
+function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, onBear, onCaught }: WorldSceneProps) {
   const camera = useThree((s) => s.camera);
   const foxGroup = useRef<THREE.Group>(null);
   const light = useRef<THREE.DirectionalLight>(null);
@@ -341,10 +445,26 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete }
   const look = useMemo(() => new THREE.Vector3(), []);
   const started = useRef(false);
 
-  const callbacks = useRef({ onPickup, onComplete });
+  const bear = useRef<BearState>({ ...START_BEAR });
+  const lastGrowl = useRef(0);
+  const callbacks = useRef({ onPickup, onComplete, onBear, onCaught });
   useEffect(() => {
-    callbacks.current = { onPickup, onComplete };
-  }, [onPickup, onComplete]);
+    callbacks.current = { onPickup, onComplete, onBear, onCaught };
+  }, [onPickup, onComplete, onBear, onCaught]);
+
+  // dev-only: lets a script drop the fox somewhere (screenshots, bug repros)
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const w = window as unknown as { __meadow?: { teleport: (x: number, z: number) => void } };
+    w.__meadow = {
+      teleport: (x, z) => {
+        player.current = { ...player.current, x, z, y: 0, vy: 0, ground: 0 };
+      },
+    };
+    return () => {
+      delete w.__meadow;
+    };
+  }, []);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -362,6 +482,27 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete }
       player.current = p;
       if (wasGrounded && !grounded(p)) sfx.jump();
       else if (!wasGrounded && grounded(p)) sfx.land();
+
+      // the bear
+      const before = bear.current.mode;
+      const r = stepBear(bear.current, { x: p.x, z: p.z, y: p.y }, dt, level);
+      bear.current = r.bear;
+      if (r.bear.mode !== before) {
+        callbacks.current.onBear?.(r.bear.mode);
+        if (r.bear.mode === "chasing") {
+          sfx.growl();
+          lastGrowl.current = t;
+        }
+      } else if (r.bear.mode === "chasing" && t - lastGrowl.current > 2.6) {
+        sfx.growl();
+        lastGrowl.current = t;
+      }
+      if (r.caught) {
+        sfx.hit();
+        p = { ...START_PLAYER };
+        player.current = p;
+        callbacks.current.onCaught?.();
+      }
     } else {
       p = { ...p, speed: 0 };
       player.current = p;
@@ -403,15 +544,18 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete }
     // camera: elevated, following behind, yaw eases toward the fox's heading
     const diff = Math.atan2(Math.sin(p.heading - camYaw.current), Math.cos(p.heading - camYaw.current));
     camYaw.current += diff * (1 - Math.exp(-(moving ? 1.8 : 0.4) * dt));
-    // pull in when a crown would swallow the camera
+    // pull in when a crown would swallow the camera; two passes, since
+    // shortening for one tree can land the camera in the next
     let back = CAM_BACK * controls.current.zoom;
     const sy = Math.sin(camYaw.current);
     const cy = Math.cos(camYaw.current);
-    for (const tr of level.trees) {
-      if (Math.hypot(tr.x - p.x, tr.z - p.z) > CAM_BACK + 6) continue;
-      const d = Math.hypot(tr.x - (p.x - sy * back), tr.z - (p.z - cy * back));
-      const r = 3.4 * (tr.h / 9);
-      if (d < r) back = Math.max(3.5, back - (r - d) - 0.4);
+    for (let pass = 0; pass < 2; pass++) {
+      for (const tr of level.trees) {
+        if (Math.hypot(tr.x - p.x, tr.z - p.z) > back + 6) continue;
+        const d = Math.hypot(tr.x - (p.x - sy * back), tr.z - (p.z - cy * back));
+        const r = 4.4 * (tr.h / 9);
+        if (d < r) back = Math.max(3.2, back - (r - d) - 0.4);
+      }
     }
     camGoal.set(p.x - sy * back, groundHeight(p.x, p.z) + CAM_UP * (back / CAM_BACK) + 0.6, p.z - cy * back);
     if (!started.current) {
@@ -476,6 +620,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete }
         <FoxModel parts={parts} motion={motion} />
       </group>
       <Acorns level={level} collected={collected} />
+      <Bear bear={bear} />
       <Puffs queue={puffs} />
     </group>
   );

@@ -175,6 +175,10 @@ export const EYE_COLORS: EyeColor[] = [
 ];
 
 export interface FoxParts {
+  hat: string;
+  neckwear: string;
+  bodyAccessory: string;
+  accessoryColor: string;
   body: string;
   head: string;
   legs: string;
@@ -199,6 +203,22 @@ export type PartSlot = Exclude<keyof FoxParts, "name">;
 
 /** Option list per slot — the single source of truth for validation + random. */
 export const SLOT_OPTIONS: Record<PartSlot, PartOption[]> = {
+  hat: [
+    { id: "none", label: "None" },
+    { id: "party", label: "Party hat" },
+    { id: "tophat", label: "Top hat" },
+    { id: "bow", label: "Head bow" },
+  ],
+  neckwear: [
+    { id: "none", label: "None" },
+    { id: "bowtie", label: "Bow tie" },
+    { id: "bandana", label: "Bandana" },
+  ],
+  bodyAccessory: [
+    { id: "none", label: "None" },
+    { id: "backpack", label: "Backpack" },
+  ],
+  accessoryColor: FUR_COLORS,
   body: BODY_SHAPES,
   head: HEAD_SHAPES,
   legs: LEG_STYLES,
@@ -219,6 +239,10 @@ export const SLOT_OPTIONS: Record<PartSlot, PartOption[]> = {
 };
 
 export const DEFAULT_PARTS: FoxParts = {
+  hat: "none",
+  neckwear: "none",
+  bodyAccessory: "none",
+  accessoryColor: "rose",
   body: "round",
   head: "wedge",
   legs: "stubby",
@@ -305,6 +329,7 @@ export interface BuilderModule {
 }
 
 export const MODULES: BuilderModule[] = [
+  // Wearables use independent slots so a hat, neckwear and backpack can mix.
   {
     id: "body",
     label: "Body",
@@ -325,6 +350,16 @@ export const MODULES: BuilderModule[] = [
       { slot: "mouth", label: "Mouth" },
       { slot: "nose", label: "Nose" },
       { slot: "blush", label: "Blush" },
+    ],
+  },
+  {
+    id: "accessories",
+    label: "Accessories",
+    slots: [
+      { slot: "hat", label: "Hats & bows" },
+      { slot: "neckwear", label: "Around the neck" },
+      { slot: "bodyAccessory", label: "On the body" },
+      { slot: "accessoryColor", label: "Accessory color" },
     ],
   },
   {
@@ -354,7 +389,7 @@ function optionLabel(slot: PartSlot, id: string): string {
 }
 
 /** Human-readable summary of a fox, grouped for the gallery cards. */
-export function describeParts(parts: FoxParts): { body: PartChip[]; face: PartChip[]; colors: PartChip[] } {
+export function describeParts(parts: FoxParts): { body: PartChip[]; face: PartChip[]; colors: PartChip[]; accessories: PartChip[] } {
   const chip = (slot: PartSlot, label: string): PartChip => ({ label, value: optionLabel(slot, parts[slot]) });
   const fur = findFurColor(parts.furColor);
   const tail = findTailColor(parts);
@@ -363,6 +398,8 @@ export function describeParts(parts: FoxParts): { body: PartChip[]; face: PartCh
   const accent = (id: string, resolved: FurColor): string =>
     id === MATCH ? `Match (${resolved.label})` : resolved.label;
   return {
+    accessories: [chip("hat", "Hat"), chip("neckwear", "Neckwear"), chip("bodyAccessory", "Body accessory"),
+      { label: "Accessory color", value: findFurColor(parts.accessoryColor).label, swatch: findFurColor(parts.accessoryColor).main }],
     body: [
       chip("body", "Body"),
       chip("head", "Head"),

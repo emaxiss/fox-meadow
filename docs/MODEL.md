@@ -84,7 +84,7 @@ everything else keeps sharing.
 
 ## The meadow kit
 
-Seventeen props, each one object per material so the app can draw it as a
+Twenty-one props, each one object per material so the app can draw it as a
 single `InstancedMesh`:
 
 | Objects | Nominal size | Notes |
@@ -97,6 +97,7 @@ single `InstancedMesh`:
 | `Rock_A`, `Rock_B` | ~1 | displaced icospheres |
 | `Acorn_Nut`, `Acorn_Cap` | 0.5 tall | instanced per acorn, bob and spin per frame |
 | `Flower_Stem/_Petal/_Center`, `Clover` | ~0.4 | ground cover |
+| `Bear_Body`, `Bear_Snout`, `Bear_Dark`, `Bear_Leg` | ~2 tall | one bear; `Bear_Leg` has its origin at the hip and is placed four times |
 
 Trees are instanced at `h / nominal` so the generator's height drives scale.
 Rebuild with:

@@ -18,6 +18,17 @@ export const PATH_HALF_WIDTH = 2.1;
 /** The old oak at the end of the trail. */
 export const LANDMARK = { x: 12, z: 41 };
 export const LANDMARK_RADIUS = 2.6;
+/** Where the bear sleeps: off the trail, on the far side of the meadow. */
+export const BEAR_DEN: Point = { x: -17, z: 10 };
+export const BEAR_SPEED = 8.4;
+export const BEAR_HOME_SPEED = 4.5;
+export const BEAR_TURN_RATE = 3.2; // rad/s
+export const BEAR_WAKE_RADIUS = 2.6;
+export const BEAR_CATCH_RADIUS = 1.35;
+/** A fox this high up (a rock top) is out of reach. */
+export const BEAR_REACH_HEIGHT = 0.6;
+export const BEAR_GIVE_UP_DISTANCE = 22;
+export const BEAR_CHASE_SECONDS = 14;
 
 export function groundHeight(x: number, z: number): number {
   return (
@@ -84,6 +95,8 @@ export interface Level {
   /** Sampled centre line of the sandy trail, spawn to landmark. */
   path: Point[];
   landmark: Point;
+  /** The bear's den; nothing else spawns on it. */
+  den: Point;
 }
 
 /** Control points of the trail: an S-curve from the spawn to the oak. */
@@ -142,6 +155,8 @@ export function generateLevel(seed = 7): Level {
   const offPath = (x: number, z: number, min: number) => distanceToPath(x, z, path) >= min;
   const clearOfOak = (x: number, z: number, min: number) =>
     Math.hypot(x - landmark.x, z - landmark.z) >= min;
+  const den = { ...BEAR_DEN };
+  const clearOfDen = (x: number, z: number, min: number) => Math.hypot(x - den.x, z - den.z) >= min;
 
   const trees: Tree[] = [];
   // forest ring around the meadow: two staggered rows
@@ -168,7 +183,7 @@ export function generateLevel(seed = 7): Level {
     const d = 9 + Math.sqrt(rng()) * (WORLD_RADIUS - 13);
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
-    if (!farFrom(x, z, trees, 5) || !offPath(x, z, 4.6) || !clearOfOak(x, z, 9)) continue;
+    if (!farFrom(x, z, trees, 5) || !offPath(x, z, 4.6) || !clearOfOak(x, z, 9) || !clearOfDen(x, z, 7)) continue;
     trees.push({ x, z, h: 6 + rng() * 6, kind: Math.floor(rng() * 3), r: 1 });
   }
 
@@ -180,7 +195,7 @@ export function generateLevel(seed = 7): Level {
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
     if (!farFrom(x, z, trees, 2.8) || !farFrom(x, z, rocks, 3)) continue;
-    if (!offPath(x, z, 3.4) || !clearOfOak(x, z, 6)) continue;
+    if (!offPath(x, z, 3.4) || !clearOfOak(x, z, 6) || !clearOfDen(x, z, 5)) continue;
     rocks.push({ x, z, s: 0.6 + rng() * 1.1, rot: rng() * Math.PI * 2, kind: rocks.length % 2 });
   }
 
@@ -207,7 +222,7 @@ export function generateLevel(seed = 7): Level {
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
     if (!farFrom(x, z, bushes, 4) || !farFrom(x, z, trees, 2.5) || !farFrom(x, z, rocks, 2)) continue;
-    if (!offPath(x, z, 4) || !clearOfOak(x, z, 5)) continue;
+    if (!offPath(x, z, 4) || !clearOfOak(x, z, 5) || !clearOfDen(x, z, 4)) continue;
     bushes.push({ x, z, s: 0.7 + rng() * 0.7 });
   }
 
@@ -245,11 +260,11 @@ export function generateLevel(seed = 7): Level {
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
     if (!farFrom(x, z, trees, 2.8) || !farFrom(x, z, rocks, 2) || !farFrom(x, z, bushes, 1.8)) continue;
-    if (!farFrom(x, z, acorns, 5) || !offPath(x, z, 4.5) || !clearOfOak(x, z, 5)) continue;
+    if (!farFrom(x, z, acorns, 5) || !offPath(x, z, 4.5) || !clearOfOak(x, z, 5) || !clearOfDen(x, z, 4)) continue;
     acorns.push({ id: acorns.length, x, z });
   }
 
-  return { seed, trees, rocks, bushes, flowers, acorns, path, landmark };
+  return { seed, trees, rocks, bushes, flowers, acorns, path, landmark, den };
 }
 
 export interface PlayerState {
@@ -376,4 +391,99 @@ export function collectNearby(
 export function formatTime(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/* ---------------- the bear ---------------- */
+
+export type BearMode = "sleeping" | "chasing" | "returning";
+
+export interface BearState extends Point {
+  heading: number;
+  mode: BearMode;
+  /** Seconds spent in the current chase. */
+  chaseTime: number;
+  speed: number;
+}
+
+export const START_BEAR: BearState = { ...BEAR_DEN, heading: 0.9, mode: "sleeping", chaseTime: 0, speed: 0 };
+
+function turnToward(heading: number, tx: number, tz: number, x: number, z: number, maxTurn: number) {
+  const target = Math.atan2(tx - x, tz - z);
+  let diff = target - heading;
+  diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  return heading + Math.max(-maxTurn, Math.min(maxTurn, diff));
+}
+
+/**
+ * One tick of the bear. Asleep until the fox touches it; then it chases at a
+ * pace between the fox's walk and run, gives up when the fox is far or it has
+ * had enough, and lumbers home to sleep. A fox up on a rock is out of reach.
+ */
+export function stepBear(
+  bear: BearState,
+  fox: { x: number; z: number; y: number },
+  dt: number,
+  level: Pick<Level, "trees" | "rocks">,
+): { bear: BearState; caught: boolean } {
+  const dist = Math.hypot(fox.x - bear.x, fox.z - bear.z);
+  let { x, z, heading, mode, chaseTime } = bear;
+  let speed = 0;
+  let caught = false;
+
+  if (mode === "sleeping") {
+    if (dist < BEAR_WAKE_RADIUS) {
+      mode = "chasing";
+      chaseTime = 0;
+    }
+    return { bear: { x, z, heading, mode, chaseTime, speed }, caught };
+  }
+
+  if (mode === "chasing") {
+    chaseTime += dt;
+    heading = turnToward(heading, fox.x, fox.z, x, z, BEAR_TURN_RATE * dt);
+    // full tilt after a fox on the ground; a prowl under one it cannot reach,
+    // so it paces at the rock instead of orbiting it at its turning radius
+    const reachable = fox.y < BEAR_REACH_HEIGHT;
+    speed = reachable || dist > 2.2 ? BEAR_SPEED : 0;
+    x += Math.sin(heading) * speed * dt;
+    z += Math.cos(heading) * speed * dt;
+    const now = Math.hypot(fox.x - x, fox.z - z);
+    if (now < BEAR_CATCH_RADIUS && fox.y < BEAR_REACH_HEIGHT) {
+      caught = true;
+      mode = "returning";
+    } else if (now > BEAR_GIVE_UP_DISTANCE || chaseTime > BEAR_CHASE_SECONDS) {
+      mode = "returning";
+    }
+  } else {
+    const home = Math.hypot(BEAR_DEN.x - x, BEAR_DEN.z - z);
+    if (home < 0.5) {
+      mode = "sleeping";
+      heading = START_BEAR.heading;
+    } else {
+      heading = turnToward(heading, BEAR_DEN.x, BEAR_DEN.z, x, z, BEAR_TURN_RATE * dt);
+      speed = BEAR_HOME_SPEED;
+      x += Math.sin(heading) * speed * dt;
+      z += Math.cos(heading) * speed * dt;
+    }
+  }
+
+  // a big animal: wider push-out than the fox
+  const pushOut = (ox: number, oz: number, radius: number) => {
+    const ddx = x - ox;
+    const ddz = z - oz;
+    const dd = Math.hypot(ddx, ddz);
+    if (dd < radius && dd > 1e-6) {
+      x = ox + (ddx / dd) * radius;
+      z = oz + (ddz / dd) * radius;
+    }
+  };
+  for (const t of level.trees) pushOut(t.x, t.z, t.r + 1.5);
+  for (const r of level.rocks) pushOut(r.x, r.z, r.s * 0.9 + 1.2);
+  const d = Math.hypot(x, z);
+  const max = WORLD_RADIUS - 2;
+  if (d > max) {
+    x *= max / d;
+    z *= max / d;
+  }
+  return { bear: { x, z, heading, mode, chaseTime, speed }, caught };
 }

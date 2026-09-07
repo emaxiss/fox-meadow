@@ -13,6 +13,7 @@ import {
   type PartSlot,
 } from "../parts/parts";
 import { FoxAvatar, FACE_VIEWBOX, FULL_VIEWBOX } from "../parts/FoxAvatar";
+import { AccessoryIcon } from "../parts/AccessoryIcon";
 import { Stage3D } from "./Stage3D";
 import { NameField } from "./NameField";
 import { SurpriseButton } from "./SurpriseButton";
@@ -26,6 +27,7 @@ const MATCH_SWATCH =
 const FUR_SWATCHES = Object.fromEntries(FUR_COLORS.map((f) => [f.id, f.main]));
 const SWATCHES: Partial<Record<PartSlot, Record<string, string>>> = {
   furColor: FUR_SWATCHES,
+  accessoryColor: FUR_SWATCHES,
   bellyColor: Object.fromEntries(BELLY_COLORS.map((b) => [b.id, b.color])),
   eyeColor: Object.fromEntries(EYE_COLORS.map((e) => [e.id, e.color])),
   tailColor: { [MATCH]: MATCH_SWATCH, ...FUR_SWATCHES },
@@ -84,7 +86,9 @@ function OptionGrid({
               className={`option-card${selected ? " selected" : ""}`}
               onClick={() => onSelect(slot, opt.id)}
             >
-              <FoxAvatar
+              {["hat", "neckwear", "bodyAccessory"].includes(slot) ? (
+                <AccessoryIcon id={opt.id} color={parts.accessoryColor} />
+              ) : <FoxAvatar
                 parts={
                   // face thumbs zoom to the head; park the tail so it can't
                   // poke into the cropped frame
@@ -94,7 +98,7 @@ function OptionGrid({
                 }
                 viewBox={viewBox}
                 className="option-thumb"
-              />
+              />}
               <span className="option-name">{opt.label}</span>
             </button>
           );
@@ -220,6 +224,7 @@ export function PartsBuilder({
           </div>
 
           <div key={module.id} className="module-panel" role="tabpanel">
+            {module.id === "accessories" && <p className="accessory-hint">Dress up for your next adventure! Mix a hat, neckwear and a backpack. Pick None to take one off.</p>}
             {module.slots.map(({ slot, label }, i) => (
               <div
                 key={slot}

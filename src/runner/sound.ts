@@ -174,6 +174,14 @@ export const sfx = {
       tone(520, at, 0.09, 0.08, "square", 300);
     }
   },
+  /** A bear's growl: low rumble with a rasp, longer than a bark. */
+  growl() {
+    if (!ctx || !sfxOn) return;
+    const t = ctx.currentTime;
+    noise(t, 0.55, 0.16, 260, "bandpass");
+    tone(88, t, 0.5, 0.14, "sawtooth", 62);
+    tone(132, t + 0.05, 0.4, 0.05, "square", 90);
+  },
   /** Bonk into a rock: a falling wah. */
   hit() {
     if (!ctx || !sfxOn) return;

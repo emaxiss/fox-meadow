@@ -181,6 +181,13 @@ end at `y ≈ 1e-16`, grounded but never zeroed. One epsilon later, 123 tests.
 meadow got its own slow pentatonic loop at less than half the level, with a
 separate remembered switch.
 
+**A bear.** The meadow's first creature: a chunky sleeper from the same
+Blender kit (four extra props, legs as a separate mesh swung from the hip).
+Touch it and it chases at a pace between the fox's walk and run, cannot reach
+a fox on a rock (it waits underneath rather than orbiting, which the first
+version did), gives up on a long chase and goes home. Being caught sends the
+fox back to the start. All of it is pure logic in `stepBear`, tested.
+
 **A lobby.** With two games, the builder was no longer the natural front door.
 The app now opens on the fox itself with five tiles: Play, Explore, Customize,
 My foxes, Settings. Settings collected the sound switches that had been living
