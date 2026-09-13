@@ -1,0 +1,26 @@
+[
+  {
+    "biome": "meadow",
+    "mobile": false,
+    "threeSharedPeople": true,
+    "offscreenMovement": true,
+    "emptyCabin": true,
+    "doorTravel": true,
+    "thirdResidentChase": true,
+    "persistenceAndReset": true,
+    "dogProximity": true,
+    "errors": []
+  },
+  {
+    "biome": "snow",
+    "mobile": true,
+    "threeSharedPeople": true,
+    "offscreenMovement": true,
+    "emptyCabin": true,
+    "doorTravel": true,
+    "thirdResidentChase": true,
+    "persistenceAndReset": true,
+    "dogProximity": false,
+    "errors": []
+  }
+]

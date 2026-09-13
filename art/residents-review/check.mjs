@@ -11,12 +11,12 @@ try {
   const interact=async()=>mobile?await page.tap('.cabin-portal'):await page.keyboard.press('e');
   const enter=async()=>{
    await page.evaluate(()=>{const c=window.__meadow.level().solids[0];window.__meadow.teleport(c.x,c.z-c.d/2-2);});
-   await page.waitForSelector('.cabin-portal');await interact();await page.waitForFunction(()=>window.__meadow?.level().interior);
+   await page.waitForFunction(()=>document.querySelector('.cabin-portal')?.textContent.includes('Enter'));await interact();await page.waitForFunction(()=>window.__meadow?.level().interior);
   };
   await page.goto(process.env.FOX_REVIEW_URL??'http://127.0.0.1:5176',{waitUntil:'networkidle0'});await page.click('.tile-explore');await page.click(`.world-${biome}`);await page.waitForFunction(()=>window.__meadow);
   await enter();await wait(300);
-  assert.equal((await page.evaluate(()=>window.__meadow.story())).residents.length,2);
-  assert.deepEqual((await page.evaluate(()=>window.__meadow.story())).residents.map(r=>r.mode),['sitting','walking']);
+  assert.equal((await page.evaluate(()=>window.__meadow.story())).residents.length,3);
+  assert.deepEqual((await page.evaluate(()=>window.__meadow.story())).residents.filter(r=>r.area==='cabin').map(r=>r.mode),['sitting','walking']);
   // Grounded contact next to the stool, with enough clearance for the fox.
   await page.evaluate(()=>window.__meadow.teleport(-5.55,-1.1,Math.PI/2));
   await page.waitForFunction(()=>window.__meadow.story().residents[0].mode==='petting');
@@ -30,15 +30,15 @@ try {
   await page.evaluate(()=>{const k=window.__meadow.story().key;window.__meadow.teleport(k.x,k.z);});await page.waitForFunction(()=>window.__meadow.story().keyFound);
   assert.equal((await page.evaluate(()=>window.__meadow.story())).chestOpen,false);
   // A voluntary round trip must preserve the key without making anyone hostile.
-  await page.evaluate(()=>window.__meadow.teleport(0,-13));await page.waitForSelector('.cabin-portal');await interact();await page.waitForFunction(()=>window.__meadow&&!window.__meadow.level().interior);
+  await page.evaluate(()=>window.__meadow.teleport(0,-13));await page.waitForFunction(()=>document.querySelector('.cabin-portal')?.textContent.includes('Go outside'));await interact();await page.waitForFunction(()=>window.__meadow&&!window.__meadow.level().interior);
   await enter();assert.equal((await page.evaluate(()=>window.__meadow.story())).keyFound,true);
   await page.evaluate(p=>window.__meadow.teleport(p.x,p.z,0),approach);await page.waitForFunction(()=>document.body.innerText.includes('Unlock the big chest'));await interact();
   await page.waitForFunction(()=>window.__meadow.story().chestOpen);await wait(850);
   await page.screenshot({path:`art/residents-review/${biome}-${mobile?'touch':'desktop'}-open.png`});
-  await page.waitForFunction(()=>window.__meadow?.story().residents.every(r=>r.mode==='chasing'));
+  await page.waitForFunction(()=>window.__meadow?.story().residents.some(r=>r.area==='cabin' && r.mode==='chasing'));
   const savedCount=await page.$eval('[role="progressbar"]',e=>e.getAttribute('aria-valuenow'));
   // The doorway must still allow a voluntary escape after opening the chest.
-  await page.evaluate(()=>window.__meadow.teleport(0,-13));await page.waitForSelector('.cabin-portal');await interact();
+  await page.evaluate(()=>window.__meadow.teleport(0,-13));await page.waitForFunction(()=>document.querySelector('.cabin-portal')?.textContent.includes('Go outside'));await interact();
   await page.waitForFunction(()=>window.__meadow&&!window.__meadow.level().interior);
   await enter();assert.equal((await page.evaluate(()=>window.__meadow.story())).chestOpen,true);
   // Let the chase run normally, without teleporting either resident.

@@ -1,3 +1,4 @@
+import { groundHeight } from "./world";
 import { useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -10,18 +11,19 @@ function Ball({at,size,color}:{at:Vec;size:Vec;color:string}) {
 function Limb({length,color,width=.16}:{length:number;color:string;width?:number}) {
   return <mesh position={[0,-length/2,0]} castShadow><capsuleGeometry args={[width,length-width*2,4,10]} /><meshStandardMaterial color={color} /></mesh>;
 }
-function ResidentModel({story,id,paused}:{story:RefObject<CabinStory>;id:number;paused:boolean}) {
+function ResidentModel({story,id,paused,indoor}:{story:RefObject<CabinStory>;id:number;paused:boolean;indoor:boolean}) {
   const root=useRef<THREE.Group>(null), body=useRef<THREE.Group>(null);
   const hips=useRef<(THREE.Group|null)[]>([]), knees=useRef<(THREE.Group|null)[]>([]), arms=useRef<(THREE.Group|null)[]>([]);
   const heart=useRef<THREE.Group>(null), alert=useRef<THREE.Group>(null);
   const phase=useRef(0);
-  const skin=id===0?"#D49A72":"#945D42", shirt=id===0?"#4B8B83":"#B95542", hair=id===0?"#603E2D":"#30251F";
+  const skin=["#D49A72","#945D42","#DDBA93"][id], shirt=["#4B8B83","#B95542","#537DA8"][id], hair=["#603E2D","#30251F","#C3BCAC"][id];
   useFrame((_,delta)=>{
-    const r=story.current.residents[id],g=root.current,b=body.current;if(!g||!b)return;
+    const r=story.current.residents.find(r=>r.id===id),g=root.current,b=body.current;if(!g||!b)return;
+    g.visible=!!r && r.area===(indoor?"cabin":"outdoor");if(!r||!g.visible)return;
     const dt=paused?0:Math.min(delta,.05);phase.current+=dt*(r.speed>.1?r.speed*2.4:3);
     const sitting=r.mode==="sitting" || r.mode==="petting" && r.resume==="sitting";
     const pet=r.mode==="petting", chasing=r.mode==="chasing", stride=r.speed>.1?Math.sin(phase.current)*.6:0;
-    g.position.set(r.x,0,r.z);g.rotation.y=r.heading;
+    g.position.set(r.x,indoor?0:groundHeight(r.x,r.z),r.z);g.rotation.y=r.heading;
     b.position.y=THREE.MathUtils.damp(b.position.y,sitting?1.12:pet?.87:1.28,12,dt);
     b.rotation.x=THREE.MathUtils.damp(b.rotation.x,pet?.3:chasing?.13:0,12,dt);
     hips.current.forEach((leg,i)=>{if(leg)leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,sitting?-Math.PI/2:pet?-.45:stride*(i?1:-1),14,dt);});
@@ -30,13 +32,13 @@ function ResidentModel({story,id,paused}:{story:RefObject<CabinStory>;id:number;
     if(heart.current){heart.current.visible=pet;heart.current.position.y=3.5+Math.sin(phase.current)*.1;}
     if(alert.current)alert.current.visible=r.mode==="startled"||chasing;
   });
-  return <group ref={root}>
+  return <group ref={root} visible={false} name={`resident-${id}`}>
     <group ref={body} position={[0,1.28,0]}>
       <Ball at={[0,.57,0]} size={[.49,.68,.3]} color={shirt} />
       <Ball at={[0,.06,0]} size={[.42,.22,.28]} color="#344757" />
       <Ball at={[0,1.49,0]} size={[.4,.46,.37]} color={skin} />
       <Ball at={[0,1.73,-.075]} size={[.41,.28,.34]} color={hair} />
-      {id===0 ? <><mesh position={[0,1.88,0]}><cylinderGeometry args={[.34,.43,.22,16]} /><meshStandardMaterial color="#D4AE66" /></mesh><Ball at={[0,1.78,.03]} size={[.59,.06,.5]} color="#D4AE66" /></> : <Ball at={[0,1.58,-.35]} size={[.27,.27,.2]} color={hair} />}
+      {id===0 ? <><mesh position={[0,1.88,0]}><cylinderGeometry args={[.34,.43,.22,16]} /><meshStandardMaterial color="#D4AE66" /></mesh><Ball at={[0,1.78,.03]} size={[.59,.06,.5]} color="#D4AE66" /></> : id===1 ? <Ball at={[0,1.58,-.35]} size={[.27,.27,.2]} color={hair} /> : <Ball at={[0,1.84,0]} size={[.43,.2,.39]} color="#71835D" />}
       <Ball at={[0,1.43,.38]} size={[.095,.1,.1]} color={skin} />
       <Ball at={[0,1.27,.337]} size={[.12,.025,.035]} color="#684438" />
       {[-1,1].map((s,i)=><group key={s}>
@@ -66,11 +68,11 @@ function ResidentModel({story,id,paused}:{story:RefObject<CabinStory>;id:number;
     </group>
   </group>;
 }
-export function CabinResidentsScene({story,paused}:{story:RefObject<CabinStory>;paused:boolean}) {
+export function CabinResidentsScene({story,paused,indoor=true}:{story:RefObject<CabinStory>;paused:boolean;indoor?:boolean}) {
   const key=useRef<THREE.Group>(null);
-  useFrame(({clock})=>{if(key.current){key.current.visible=!story.current.keyFound;key.current.position.set(story.current.key.x,.28,story.current.key.z);key.current.rotation.y=Math.sin(clock.elapsedTime)*.12;}});
+  useFrame(({clock})=>{if(key.current){key.current.visible=indoor && !story.current.keyFound;key.current.position.set(story.current.key.x,.28,story.current.key.z);key.current.rotation.y=Math.sin(clock.elapsedTime)*.12;}});
   return <>
-    {[0,1].map(id=><ResidentModel key={id} id={id} story={story} paused={paused} />)}
+    {[0,1,2].map(id=><ResidentModel key={id} id={id} story={story} paused={paused} indoor={indoor} />)}
     <group ref={key} rotation={[-Math.PI/2,0,.4]}>
       <mesh><torusGeometry args={[.24,.07,8,20]} /><meshStandardMaterial color="#FFD46B" metalness={.6} roughness={.3} emissive="#AD7220" emissiveIntensity={.25} /></mesh>
       <mesh position={[.48,0,0]}><boxGeometry args={[.6,.1,.1]} /><meshStandardMaterial color="#FFD46B" metalness={.5} roughness={.3} /></mesh>

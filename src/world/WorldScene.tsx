@@ -1,3 +1,4 @@
+import type { ResidentWorlds } from "./residentRoaming";
 import { CabinResidentsScene } from "./CabinResidentsScene";
 import { cabinStatus, stepCabinStory, type CabinStory, type CabinStatus, type CabinEvent } from "./cabinResidents";
 import { CabinExterior, CabinInterior, FishFinds } from "./CabinScene";
@@ -581,6 +582,7 @@ export interface WorldSnapshot { player: PlayerState; bear: BearState; dog: DogS
 
 export interface WorldSceneProps {
   cabinStory?: RefObject<CabinStory>;
+  residentWorlds?: ResidentWorlds;
   onCabinStatus?: (status: CabinStatus) => void;
   onCabinEvent?: (event: CabinEvent) => void;
   snapshot?: RefObject<WorldSnapshot>;
@@ -600,12 +602,13 @@ export interface WorldSceneProps {
   onCaught?: (animal: "bear" | "dog") => void;
 }
 
-function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup, onComplete, onBear, onDog, onCaught, snapshot, onDoor, cabinStory: cabinStoryRef, onCabinStatus, onCabinEvent }: WorldSceneProps) {
+function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup, onComplete, onBear, onDog, onCaught, snapshot, onDoor, cabinStory: cabinStoryRef, onCabinStatus, onCabinEvent, residentWorlds }: WorldSceneProps) {
   const height = level.interior ? () => 0 : groundHeight;
   const lastDoor = useRef(false);
   const lastCabinStatus = useRef("");
   const ready = useRef(!snapshot);
   const camera = useThree((s) => s.camera);
+  const scene = useThree((s) => s.scene);
   const foxGroup = useRef<THREE.Group>(null);
   const light = useRef<THREE.DirectionalLight>(null);
   const target = useMemo(() => new THREE.Object3D(), []);
@@ -647,7 +650,7 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     const w = window as unknown as {
-      __meadow?: { teleport: (x: number, z: number, heading?: number) => void; bear: () => BearState; dog: () => DogState; player: () => PlayerState; level: () => Level; story: () => CabinStory | undefined };
+      __meadow?: { teleport: (x: number, z: number, heading?: number) => void; bear: () => BearState; dog: () => DogState; player: () => PlayerState; level: () => Level; story: () => CabinStory | undefined; visibleResidents: () => number[] };
     };
     w.__meadow = {
       teleport: (x, z, heading = player.current.heading) => {
@@ -659,11 +662,12 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
       player: () => player.current,
       level: () => level,
       story: () => cabinStoryRef?.current,
+      visibleResidents: () => [0,1,2].filter(id=>scene.getObjectByName(`resident-${id}`)?.visible),
     };
     return () => {
       delete w.__meadow;
     };
-  }, [level, cabinStoryRef]);
+  }, [level, cabinStoryRef, scene]);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -683,11 +687,11 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
       if (wasGrounded && !grounded(p)) sfx.jump();
       else if (!wasGrounded && grounded(p)) sfx.land();
 
-      if (level.interior && cabinStoryRef) {
-        const result = stepCabinStory(cabinStoryRef.current,p,dt,level,controlsRef.current.interactQueued);
+      if (cabinStoryRef) {
+        const result = stepCabinStory(cabinStoryRef.current,p,dt,level,controlsRef.current.interactQueued,residentWorlds);
         controlsRef.current.interactQueued=false;
         cabinStoryRef.current=result.story;
-        const status=cabinStatus(result.story,p), signature=JSON.stringify(status);
+        const status=cabinStatus(result.story,p,!!level.interior), signature=JSON.stringify(status);
         if(signature!==lastCabinStatus.current){lastCabinStatus.current=signature;callbacks.current.onCabinStatus?.(status);}
         result.events.forEach(event=>callbacks.current.onCabinEvent?.(event));
         if(result.events.includes("caught")) return;
@@ -874,7 +878,7 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
         <FoxModel parts={parts} motion={motion} />
       </group>
       <Acorns level={level} collected={collected} />
-      {level.interior && cabinStoryRef && <CabinResidentsScene story={cabinStoryRef} paused={paused} />}
+      {cabinStoryRef && <CabinResidentsScene story={cabinStoryRef} paused={paused} indoor={!!level.interior} />}
       {level.interior && <FishFinds level={level} collected={collected} />}
       {!level.interior && <MeadowAnimal animal={bear} kind={level.biome === "snow" ? "Polar" : "Bear"} />}
       {!level.interior && level.biome === "meadow" && <MeadowAnimal animal={dog} kind="Dog" />}

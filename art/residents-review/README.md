@@ -5,7 +5,7 @@ Feature preview: `http://127.0.0.1:5176`. Override `FOX_REVIEW_URL` to check
 another running checkout. Screenshots are generated locally and ignored by Git.
 
 - `node art/residents-review/check.mjs`: both outdoor worlds and a phone viewport;
-  two residents, friendly petting, locked chest, key pickup, unlocking, chase,
+  three shared residents, friendly petting, locked chest, key pickup, unlocking, chase,
   voluntary escape, being escorted outside, preserved finds/key/chest, pause,
   and a fresh expedition reset. The catch checks run the real simulation; only
   the final collection sweep extends the re-entry grace period through the
@@ -16,5 +16,5 @@ another running checkout. Screenshots are generated locally and ignored by Git.
 - Existing world review covers meadow/snow exploration and bear/dog chasing.
 
 `src/world/cabinResidents.test.ts` checks friendly/hostile state transitions,
-repeated sitting/walking cycles, both residents' routes around furniture,
+repeated sitting/walking cycles, all residents' routes around furniture,
 key reachability, interaction distance/height, and re-entry grace.

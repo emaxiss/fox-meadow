@@ -4,40 +4,41 @@ import { CHEST_APPROACH, KEY_HIDING_PLACES, createCabinStory, stepCabinStory, ty
 import { residentCanStand, clearResidentSegment } from "./residentNavigation";
 const level = generateCabin(7, "meadow");
 function simulate(story: CabinStory, fox = { x: 0, z: -10.5, y: 0 }, seconds = 30) {
-  const events: string[] = [], modes = [new Set<string>(), new Set<string>()];
+  const events: string[] = [], modes = [new Set<string>(), new Set<string>(), new Set<string>()];
   for (let i = 0; i < seconds * 60; i++) {
     const result = stepCabinStory(story, fox, 1 / 60, level);
     story = result.story;
     events.push(...result.events);
-    story.residents.forEach((r, i) => { modes[i].add(r.mode); expect(residentCanStand(r, level), JSON.stringify(r)).toBe(true); });
+    story.residents.forEach(r => { modes[r.id].add(r.mode); if(r.area === "cabin") expect(residentCanStand(r, level), JSON.stringify(r)).toBe(true); });
     if (events.includes("caught"))
       break;
   }
   return { story, events, modes };
 }
 describe("cabin residents and locked chest", () => {
-  it("has exactly two residents who both walk and return to sit without chasing", () => {
+  it("has three residents, initially two indoors and one outdoors", () => {
     const initial = createCabinStory(1);
-    expect(initial.residents).toHaveLength(2);
+    expect(initial.residents).toHaveLength(3);
+    expect(initial.residents.filter(r=>r.area === "cabin")).toHaveLength(2);
     const result = simulate(initial, undefined, 120);
-    for (const modes of result.modes) {
+    for (const modes of result.modes.slice(0,2)) {
       expect(modes.has("walking")).toBe(true);
       expect(modes.has("sitting")).toBe(true);
       expect(modes.has("chasing")).toBe(false);
     }
     expect(result.events).not.toContain("caught");
   });
-  it("completes repeated patrols and sits back on each stool", () => {
+  it("takes sitting breaks on each indoor resident’s stool during random walks", () => {
     let story = createCabinStory(3);
     const returns = [0, 0];
-    for (let frame = 0; frame < 120 * 60; frame++) {
+    for (let frame = 0; frame < 240 * 60; frame++) {
       const next = stepCabinStory(story, CABIN_SPAWN, 1 / 60, level).story;
       next.residents.forEach((r, i) => {
         if (r.mode === "sitting" && story.residents[i].mode === "walking") returns[i]++;
       });
       story = next;
     }
-    expect(returns.every(count => count >= 2)).toBe(true);
+    expect(returns.every(count => count >= 1)).toBe(true);
   });
   it("pets on contact and never turns repeated contact into pursuit", () => {
     let story = createCabinStory(1);
@@ -66,16 +67,18 @@ describe("cabin residents and locked chest", () => {
     expect(stepCabinStory(story, { ...CHEST_APPROACH, y: 2 }, .02, level, true).story.chestOpen).toBe(false);
     const opened = stepCabinStory(story, { ...CHEST_APPROACH, y: 0 }, .02, level, true);
     expect(opened.events).toContain("opened");
-    expect(opened.story.residents.every(r => r.mode === "startled")).toBe(true);
+    expect(opened.story.residents.filter(r=>r.area === "cabin").every(r => r.mode === "startled")).toBe(true);
+    expect(opened.story.residents[2].mode).toBe("walking");
     expect(stepCabinStory(opened.story, { ...CHEST_APPROACH, y: 0 }, .02, level, true).events).not.toContain("opened");
   });
   it("both residents can pursue around furniture and catch a grounded fox throughout the room", () => {
     for (const target of [CHEST_APPROACH, { x: -12.3, z: 5 }, { x: 12.3, z: 6.5 }, { x: 5, z: 15 }, { x: 0, z: -13 }, { x: -4, z: 4 }])
-      for (const id of [0, 1]) {
+      for (const id of [0, 1, 2]) {
         const story = createCabinStory(1);
         story.chestOpen = true;
         // Isolate each resident to prove the other isn't masking a stuck pursuer.
         story.residents = story.residents.filter(r => r.id === id);
+        if(id === 2) Object.assign(story.residents[0], {area:"cabin",x:-10.4,z:3});
         const result = simulate(story, { ...target, y: 0 }, 40);
         expect(result.events, `resident ${id} to ${JSON.stringify(target)} ended ${JSON.stringify(result.story.residents)}`).toContain("caught");
       }

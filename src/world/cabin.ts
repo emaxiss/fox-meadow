@@ -23,6 +23,7 @@ export const CABIN_FURNITURE = [
   { kind: "chest", x: -10, z: -10, w: 4.6, d: 2.8, h: 2.4 },
   { kind: "stool", x: -7, z: -1.1, w: 1.3, d: 1.3, h: 1.05 },
   { kind: "stool", x: -7, z: 7.1, w: 1.3, d: 1.3, h: 1.05 },
+  { kind: "stool", x: -10.4, z: 3, w: 1.3, d: 1.3, h: 1.05 },
 ] as const;
 
 export function nearDoor(p: Point & { y: number }, indoor: boolean): boolean {

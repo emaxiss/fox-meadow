@@ -56,14 +56,20 @@ of the starting clearing. Its compact exterior opens into the spacious interior.
 table, pantry shelves, beds, reading corner, and a storage chest. Roam its
 open aisles and collect **12 fish and 12 acorns**.
 
-**Two cabin residents** take turns wandering and sitting at the dining table.
-Bump into them for a gentle pet and a little heart; they stay friendly until
-**you open the big chest**. Find the small golden key hidden among the furniture,
-then approach the front of the chest and press **E** or tap **Unlock the big chest**.
-Its lid swings open, both residents react, and then they chase you around the
-furniture. Run to the doorway to escape. If caught, you are sent outside with
-your finds intact. The key and open chest persist when you return; a new layout
-resets the chest and residents, and hides the key again.
+**Three people, shared between the cabin and outdoors.** Each person has their
+own random walks, sitting breaks, and visits through the front door. They keep
+moving in both areas while you play, so the cabin can sometimes be completely
+empty. A small counter shows how many are inside and outside. Outdoors they
+wander through the yard, trail, and the dog's clearing; the dog keeps its usual
+sleeping, walking, and proximity chase behavior.
+
+Bump into a friendly person for a gentle pet and a little heart. Find the small
+golden key hidden among the furniture, then approach the chest and press **E**
+or tap **Unlock the big chest**. Opening it alerts the people currently inside;
+someone returning later also notices the open chest while you are in the cabin.
+Run to the doorway to escape. If caught, you are sent outside with your finds
+intact. The same three people, key, and chest state persist when you return.
+A new layout resets the population and chest, and hides the key again.
 
 The chest contains **gold coins, a ruby, and a sapphire**. After unlocking it,
 press **E** again or tap **Grab valuables** to take all three; jumping into the

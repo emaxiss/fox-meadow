@@ -27,11 +27,12 @@ interface StickView {
 export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxParts; biome?: Biome; onExit: () => void }) {
   const [seed, setSeed] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0]);
   const story = useRef(createCabinStory(seed));
-  const [cabinState,setCabinState] = useState<CabinStatus>({keyFound:false,chestOpen:false,valuablesTaken:false,nearChest:false,petting:false});
+  const [cabinState,setCabinState] = useState<CabinStatus>({keyFound:false,chestOpen:false,valuablesTaken:false,nearChest:false,petting:false,insideCount:2,outsideCount:1});
   const [indoor, setIndoor] = useState(false);
   const [nearPortal, setNearPortal] = useState(false);
   const outdoor = useMemo(() => generateLevel(seed, biome), [seed, biome]);
   const cabin = useMemo(() => generateCabin(seed, biome), [seed, biome]);
+  const residentWorlds = useMemo(() => ({ cabin, outdoor }), [cabin, outdoor]);
   const level = indoor ? cabin : outdoor;
   const outdoorSnapshot = useRef<WorldSnapshot>({player:{...START_PLAYER},bear:{...START_BEAR},dog:{...START_DOG}});
   const cabinSnapshot = useRef<WorldSnapshot>({player:{...CABIN_SPAWN},bear:{...START_BEAR},dog:{...START_DOG}});
@@ -134,7 +135,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
     collected.current = areaFinds.current[indoor ? "outdoor" : "cabin"];
     if (indoor) outdoorSnapshot.current.player = {...CABIN_RETURN};
     else { cabinSnapshot.current.player = {...CABIN_SPAWN}; story.current.grace=2; }
-    setCabinState({keyFound:story.current.keyFound,chestOpen:story.current.chestOpen,valuablesTaken:story.current.valuablesTaken,nearChest:false,petting:false});
+    setCabinState({keyFound:story.current.keyFound,chestOpen:story.current.chestOpen,valuablesTaken:story.current.valuablesTaken,nearChest:false,petting:false,insideCount:story.current.residents.filter(r=>r.area==="cabin").length,outsideCount:story.current.residents.filter(r=>r.area==="outdoor").length});
     Object.assign(controls.current,createControls());
     setCount(collected.current.size);
     setFoundIds(new Set(collected.current));
@@ -169,7 +170,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
     outdoorSnapshot.current = {player:{...START_PLAYER},bear:{...START_BEAR},dog:{...START_DOG}};
     cabinSnapshot.current = {player:{...CABIN_SPAWN},bear:{...START_BEAR},dog:{...START_DOG}};
     story.current=createCabinStory((seed+1)>>>0);
-    setCabinState({keyFound:false,chestOpen:false,valuablesTaken:false,nearChest:false,petting:false});
+    setCabinState({keyFound:false,chestOpen:false,valuablesTaken:false,nearChest:false,petting:false,insideCount:2,outsideCount:1});
     setSeed(s => (s + 1) >>> 0);
     Object.assign(controls.current, createControls());
     setBearMode("sleeping");
@@ -291,6 +292,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
           snapshot={indoor ? cabinSnapshot : outdoorSnapshot}
           onDoor={setNearPortal}
           cabinStory={story}
+          residentWorlds={residentWorlds}
           onCabinStatus={setCabinState}
           onCabinEvent={onCabinEvent}
           parts={parts}
@@ -317,10 +319,11 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
             <div className="meadow-find-types">{kinds.map(kind => <span key={kind}>
               {COLLECTIBLE_NAMES[kind]} {level.acorns.filter(a => a.kind === kind && foundIds.has(a.id)).length}/{level.acorns.filter(a => a.kind === kind).length}
             </span>)}</div>
+            <div className="meadow-find-types resident-count">People · {cabinState.insideCount} inside · {cabinState.outsideCount} outside</div>
             {(indoor || cabinState.valuablesTaken) && <div className="meadow-find-types chest-valuables">💎 Valuables {cabinState.valuablesTaken ? 3 : 0}/3</div>}
           </div>
           <span className="meadow-chip meadow-title">{indoor ? "The Log Cabin · Fireside finds" : `${WORLD_NAMES[biome]} · ${biome === "snow" ? "Soft snowfall" : "Morning"}`}</span>
-          {!animalAlert && <span className="meadow-chip cabin-hint">{indoor ? (cabinState.chestOpen ? (cabinState.valuablesTaken ? "Valuables secured! Run for the doorway!" : "Grab the chest valuables · E or jump inside") : cabinState.keyFound ? "🗝 Key found · Use it at the big chest" : "Two friendly residents · Search the cabin for a hidden key") : "Log cabin southwest of the start · E at the door"}</span>}
+          {!animalAlert && <span className="meadow-chip cabin-hint">{indoor ? (cabinState.chestOpen ? (cabinState.valuablesTaken ? "Valuables secured! Run for the doorway!" : "Grab the chest valuables · E or jump inside") : cabinState.keyFound ? "🗝 Key found · Use it at the big chest" : (cabinState.insideCount === 0 ? "Everyone is outside · Search for the hidden key" : "Friendly visitors come and go · Search for a hidden key")) : "Log cabin southwest of the start · E at the door"}</span>}
           {animalAlert && (
             <span className="meadow-chip meadow-alert" role="status">{animalAlert}</span>
           )}
