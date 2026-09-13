@@ -65,6 +65,17 @@ furniture. Run to the doorway to escape. If caught, you are sent outside with
 your finds intact. The key and open chest persist when you return; a new layout
 resets the chest and residents, and hides the key again.
 
+The chest contains **gold coins, a ruby, and a sapphire**. After unlocking it,
+press **E** again or tap **Grab valuables** to take all three; jumping into the
+open chest also collects them. The **Valuables 0/3** counter is separate from
+fish and acorns, and carried valuables stay with you outside and after a catch.
+A new layout resets the valuables too.
+
+**Jump onto the furniture** with **Space**, or tap while steering on touch.
+The table, beds, stools, chair, shelves, and chest now support the fox on top.
+Use lower furniture to reach higher shelves; walk off an edge to drop back to
+the floor. The open chest has a bottom and sides, so you can jump in and out.
+
 Return to the indoor doorway and press **E** or tap **Go outside** to reappear
 at the cabin in the same meadow or snowy world. Outdoor scenery, animal state,
 and both collections are preserved for the current expedition. Completing a

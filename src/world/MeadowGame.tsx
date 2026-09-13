@@ -27,7 +27,7 @@ interface StickView {
 export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxParts; biome?: Biome; onExit: () => void }) {
   const [seed, setSeed] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0]);
   const story = useRef(createCabinStory(seed));
-  const [cabinState,setCabinState] = useState<CabinStatus>({keyFound:false,chestOpen:false,nearChest:false,petting:false});
+  const [cabinState,setCabinState] = useState<CabinStatus>({keyFound:false,chestOpen:false,valuablesTaken:false,nearChest:false,petting:false});
   const [indoor, setIndoor] = useState(false);
   const [nearPortal, setNearPortal] = useState(false);
   const outdoor = useMemo(() => generateLevel(seed, biome), [seed, biome]);
@@ -134,7 +134,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
     collected.current = areaFinds.current[indoor ? "outdoor" : "cabin"];
     if (indoor) outdoorSnapshot.current.player = {...CABIN_RETURN};
     else { cabinSnapshot.current.player = {...CABIN_SPAWN}; story.current.grace=2; }
-    setCabinState({keyFound:story.current.keyFound,chestOpen:story.current.chestOpen,nearChest:false,petting:false});
+    setCabinState({keyFound:story.current.keyFound,chestOpen:story.current.chestOpen,valuablesTaken:story.current.valuablesTaken,nearChest:false,petting:false});
     Object.assign(controls.current,createControls());
     setCount(collected.current.size);
     setFoundIds(new Set(collected.current));
@@ -148,7 +148,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
   }, [indoor,setDone]);
   const onCabinEvent = useCallback((event:CabinEvent) => {
     if(event==="caught") changeArea();
-    setToast({key:"🗝 Key found! It opens the big chest.",locked:"🔒 Locked! Search the cabin for a small golden key.",opened:"The chest is open! The residents are coming — run to the door!",pet:"♥ A gentle pat for a curious fox.",caught:"The residents showed you outside. Your finds are safe."}[event]);
+    setToast({key:"🗝 Key found! It opens the big chest.",locked:"🔒 Locked! Search the cabin for a small golden key.",opened:"The chest is open! Grab the valuables, then run!",pet:"♥ A gentle pat for a curious fox.",caught:"The residents showed you outside. Your finds are safe.",valuables:"💎 Gold coins, a ruby, and a sapphire collected!"}[event]);
     window.clearTimeout(toastTimer.current);
     toastTimer.current=window.setTimeout(()=>setToast(null),3200);
   },[changeArea]);
@@ -156,11 +156,11 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
     const enter = (e: KeyboardEvent) => {
       if(e.code!=="KeyE" || e.repeat || done) return;
       if(nearPortal){e.preventDefault();changeArea();}
-      else if(indoor && cabinState.nearChest && !cabinState.chestOpen){e.preventDefault();controls.current.interactQueued=true;}
+      else if(indoor && cabinState.nearChest && !cabinState.valuablesTaken){e.preventDefault();controls.current.interactQueued=true;}
     };
     window.addEventListener("keydown",enter);
     return () => window.removeEventListener("keydown",enter);
-  }, [changeArea, nearPortal, done, indoor, cabinState.nearChest, cabinState.chestOpen]);
+  }, [changeArea, nearPortal, done, indoor, cabinState.nearChest, cabinState.valuablesTaken]);
 
   function restart() {
     setIndoor(false);
@@ -169,7 +169,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
     outdoorSnapshot.current = {player:{...START_PLAYER},bear:{...START_BEAR},dog:{...START_DOG}};
     cabinSnapshot.current = {player:{...CABIN_SPAWN},bear:{...START_BEAR},dog:{...START_DOG}};
     story.current=createCabinStory((seed+1)>>>0);
-    setCabinState({keyFound:false,chestOpen:false,nearChest:false,petting:false});
+    setCabinState({keyFound:false,chestOpen:false,valuablesTaken:false,nearChest:false,petting:false});
     setSeed(s => (s + 1) >>> 0);
     Object.assign(controls.current, createControls());
     setBearMode("sleeping");
@@ -317,9 +317,10 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
             <div className="meadow-find-types">{kinds.map(kind => <span key={kind}>
               {COLLECTIBLE_NAMES[kind]} {level.acorns.filter(a => a.kind === kind && foundIds.has(a.id)).length}/{level.acorns.filter(a => a.kind === kind).length}
             </span>)}</div>
+            {(indoor || cabinState.valuablesTaken) && <div className="meadow-find-types chest-valuables">💎 Valuables {cabinState.valuablesTaken ? 3 : 0}/3</div>}
           </div>
           <span className="meadow-chip meadow-title">{indoor ? "The Log Cabin · Fireside finds" : `${WORLD_NAMES[biome]} · ${biome === "snow" ? "Soft snowfall" : "Morning"}`}</span>
-          {!animalAlert && <span className="meadow-chip cabin-hint">{indoor ? (cabinState.chestOpen ? "Chest opened! Run for the doorway!" : cabinState.keyFound ? "🗝 Key found · Use it at the big chest" : "Two friendly residents · Search the cabin for a hidden key") : "Log cabin southwest of the start · E at the door"}</span>}
+          {!animalAlert && <span className="meadow-chip cabin-hint">{indoor ? (cabinState.chestOpen ? (cabinState.valuablesTaken ? "Valuables secured! Run for the doorway!" : "Grab the chest valuables · E or jump inside") : cabinState.keyFound ? "🗝 Key found · Use it at the big chest" : "Two friendly residents · Search the cabin for a hidden key") : "Log cabin southwest of the start · E at the door"}</span>}
           {animalAlert && (
             <span className="meadow-chip meadow-alert" role="status">{animalAlert}</span>
           )}
@@ -349,8 +350,8 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
           <kbd>E</kbd> {indoor ? `Go outside · ${WORLD_NAMES[biome]}` : "Enter the log cabin"} →
         </button>}
 
-        {indoor && cabinState.nearChest && !cabinState.chestOpen && !nearPortal && !done && <button type="button" className="cabin-portal" onPointerDown={e=>e.stopPropagation()} onClick={()=>{controls.current.interactQueued=true;}}>
-          <kbd>E</kbd> {cabinState.keyFound ? "Unlock the big chest" : "Locked chest · Find the key"}
+        {indoor && cabinState.nearChest && !cabinState.valuablesTaken && !nearPortal && !done && <button type="button" className="cabin-portal" onPointerDown={e=>e.stopPropagation()} onClick={()=>{controls.current.interactQueued=true;}}>
+          <kbd>E</kbd> {cabinState.chestOpen ? "Grab valuables" : cabinState.keyFound ? "Unlock the big chest" : "Locked chest · Find the key"}
         </button>}
 
         {stick && (

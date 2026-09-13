@@ -1,3 +1,4 @@
+import { stepCabinPlatforms } from "./cabinPhysics";
 import { CABIN, CABIN_CLEARING, outsideSolid, type Solid } from "./cabin";
 import { navigateAnimal, type Navigation } from "./navigation";
 
@@ -363,6 +364,10 @@ export function stepPlayer(
   if (d > max) {
     x *= max / d;
     z *= max / d;
+  }
+
+  if (level.interior) {
+    return { ...p, heading, speed, ...stepCabinPlatforms(p, { x, z }, !!input.jump, dt, level.solids ?? [], level.bounds) };
   }
 
   // rock tops the fox is over (and not below) become its floor

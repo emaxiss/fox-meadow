@@ -1,0 +1,20 @@
+[
+  {
+    "biome": "meadow",
+    "mobile": false,
+    "furnitureJump": true,
+    "grabValuables": true,
+    "caughtKeepsValuables": true,
+    "returnAndReset": true,
+    "errors": []
+  },
+  {
+    "biome": "snow",
+    "mobile": true,
+    "furnitureJump": true,
+    "grabValuables": true,
+    "caughtKeepsValuables": true,
+    "returnAndReset": true,
+    "errors": []
+  }
+]

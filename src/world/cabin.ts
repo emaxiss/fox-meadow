@@ -48,3 +48,35 @@ export function generateCabin(seed: number, biome: Biome): Level {
   return { seed, biome, interior: true, bounds: CABIN_BOUNDS, solids: [...CABIN_FURNITURE],
     trees: [], rocks: [], bushes: [], flowers: [], acorns, path: [], landmark: {x:100,z:100}, den: {x:100,z:100} };
 }
+
+/** Player collision follows the visible surfaces; residents still route around
+ * the complete furniture footprints. An open chest has walls and a real bottom. */
+export function cabinPlayerSolids(chestOpen: boolean): Solid[] {
+  return CABIN_FURNITURE.flatMap((item): Solid[] => {
+    const { x, z, w, d } = item;
+    switch (item.kind) {
+      case "table": return [{ ...item, h: 2.15 }];
+      case "bed": return [
+        { ...item, h: 1.49 },
+        { x, z: z + d / 2 - 1, w: w - 1, d: 1.3, h: 1.655 },
+        { x, z: z + d / 2, w, d: .22, h: 1.55 },
+      ];
+      case "pantry": case "books": return [{ ...item, h: 3.725 }];
+      case "chair": return [
+        { ...item, h: 1.55 },
+        { x, z: z + d / 2 - .2, w, d: .5, h: 2.7 },
+      ];
+      case "hearth": return [{ ...item, h: 3.75 }];
+      case "chest": return chestOpen ? [
+        { x, z, w: w - .3, d: d - .3, h: .36 },
+        ...[-1, 1].flatMap(side => [
+          { x: x + side * (w / 2 - .13), z, w: .26, d, h: 1.95 },
+          { x, z: z + side * (d / 2 - .13), w, d: .26, h: 1.95 },
+        ]),
+      ] : [{ ...item, h: 2.27 }];
+      default: return [item];
+    }
+  });
+}
+export const CABIN_CLOSED_SOLIDS = cabinPlayerSolids(false);
+export const CABIN_OPEN_SOLIDS = cabinPlayerSolids(true);

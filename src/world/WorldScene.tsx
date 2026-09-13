@@ -1,7 +1,7 @@
 import { CabinResidentsScene } from "./CabinResidentsScene";
 import { cabinStatus, stepCabinStory, type CabinStory, type CabinStatus, type CabinEvent } from "./cabinResidents";
 import { CabinExterior, CabinInterior, FishFinds } from "./CabinScene";
-import { nearDoor } from "./cabin";
+import { nearDoor, CABIN_CLOSED_SOLIDS, CABIN_OPEN_SOLIDS } from "./cabin";
 import { Suspense, useEffect, useMemo, useRef, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
@@ -613,6 +613,7 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
   const motion = useRef<FoxMotion>({ phase: 0, stride: 0, bob: 0, wag: 0, air: 0 });
   const jumpHeld = useRef(false);
   const airAmt = useRef(0);
+  const cameraFloor = useRef(0);
   const camYaw = useRef(START_PLAYER.heading);
   const camFreeUntil = useRef(0);
   const strideAmt = useRef(0);
@@ -677,7 +678,7 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
       const jump = c.jump && !jumpHeld.current;
       jumpHeld.current = c.jump;
       const wasGrounded = grounded(p);
-      p = stepPlayer(p, { dx: mv.dx, dz: mv.dz, run: c.run, jump }, dt, level);
+      p = stepPlayer(p, { dx: mv.dx, dz: mv.dz, run: c.run, jump }, dt, level.interior ? { ...level, solids: cabinStoryRef?.current.chestOpen ? CABIN_OPEN_SOLIDS : CABIN_CLOSED_SOLIDS } : level);
       player.current = p;
       if (wasGrounded && !grounded(p)) sfx.jump();
       else if (!wasGrounded && grounded(p)) sfx.land();
@@ -808,7 +809,8 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
       cz = THREE.MathUtils.clamp(cz,level.bounds.minZ-12,level.bounds.maxZ+12);
     }
     // never below the grass, however low the player drags it
-    const cyGoal = Math.max(height(p.x, p.z) + Math.sin(pitch) * dist + 0.6, height(cx, cz) + 0.7);
+    cameraFloor.current = THREE.MathUtils.damp(cameraFloor.current, level.interior ? p.ground : 0, 6, dt);
+    const cyGoal = Math.max(cameraFloor.current + height(p.x, p.z) + Math.sin(pitch) * dist + 0.6, height(cx, cz) + 0.7);
     camGoal.set(cx, cyGoal, cz);
     if (!started.current) {
       camera.position.copy(camGoal);
@@ -816,7 +818,7 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
     } else {
       camera.position.lerp(camGoal, 1 - Math.exp(-6 * dt));
     }
-    look.set(p.x, height(p.x, p.z) + 1.0, p.z);
+    look.set(p.x, height(p.x, p.z) + cameraFloor.current + 1.0, p.z);
     camera.lookAt(look);
 
     // shadow light rides along so the map stays sharp around the fox
@@ -829,7 +831,7 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
 
     // pickups
     if (!paused) {
-      const ids = collectNearby(level.acorns, collected.current, p.x, p.z);
+      const ids = level.interior && p.y > .9 ? [] : collectNearby(level.acorns, collected.current, p.x, p.z);
       if (ids.length) {
         for (const id of ids) {
           collected.current.add(id);

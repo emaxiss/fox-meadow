@@ -114,10 +114,11 @@ function Furniture({ item, story }: { item: typeof CABIN_FURNITURE[number]; stor
 }
 
 function TreasureChest({w,d,story}:{w:number;d:number;story?:RefObject<CabinStory>}) {
-  const lid=useRef<THREE.Group>(null), lock=useRef<THREE.Group>(null);
+  const lid=useRef<THREE.Group>(null), lock=useRef<THREE.Group>(null), valuables=useRef<THREE.Group>(null);
   useFrame((_,delta)=>{
     if(lid.current)lid.current.rotation.x=THREE.MathUtils.damp(lid.current.rotation.x,story?.current.chestOpen?1.3:0,5,Math.min(delta,.05));
     if(lock.current)lock.current.visible=!story?.current.chestOpen;
+    if(valuables.current)valuables.current.visible=!!story?.current.chestOpen && !story.current.valuablesTaken;
   });
   return <>
     <Box at={[0,.18,0]} size={[w-.3,.36,d-.3]} color="#755033" />
@@ -126,8 +127,14 @@ function TreasureChest({w,d,story}:{w:number;d:number;story?:RefObject<CabinStor
       <Box at={[0,1.05,s*(d/2-.13)]} size={[w,1.8,.26]} color="#A6753F" />
       <Box at={[s*w*.3,1,-d/2-.03]} size={[.22,1.8,.08]} color="#D2AE60" />
     </group>)}
-    <Box at={[0,.45,0]} size={[w-.55,.12,d-.55]} color="#D7A34D" />
-    {[-1,0,1].map(x=><mesh key={x} position={[x*1.05,.65,0]} scale={[.65,.25,.6]}><icosahedronGeometry args={[1,1]} /><meshStandardMaterial color="#F4CD68" metalness={.45} roughness={.35} /></mesh>)}
+    <group ref={valuables} visible={false}>
+      {Array.from({length:7},(_,i)=><mesh key={i} position={[-1.15+(i%3)*.14,.5+i*.085,(i%2)*.1]} castShadow>
+        <cylinderGeometry args={[.38,.38,.085,20]} /><meshStandardMaterial color="#FFD364" metalness={.65} roughness={.25} emissive="#D79921" emissiveIntensity={.2} />
+      </mesh>)}
+      {["#E85A73","#63B9F5"].map((color,i)=><mesh key={color} position={[.1+i*1.15,.94,0]} rotation={[.15,i*.6,.12]} scale={[.55,.65,.45]} castShadow>
+        <octahedronGeometry args={[1]} /><meshStandardMaterial color={color} metalness={.25} roughness={.15} emissive={color} emissiveIntensity={.25} />
+      </mesh>)}
+    </group>
     <group ref={lid} position={[0,1.95,d/2]}>
       <Box at={[0,.16,-d/2]} size={[w+.12,.32,d+.12]} color="#B98748" />
       {[-1,1].map(s=><Box key={s} at={[s*w*.3,.34,-d/2]} size={[.24,.07,d+.14]} color="#D2AE60" />)}
