@@ -7,7 +7,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 try {
  const page=await browser.newPage(); await page.setViewport({width:1400,height:900});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:5173',{waitUntil:'networkidle0'});
+ await page.goto(process.env.FOX_REVIEW_URL ?? 'http://127.0.0.1:5173',{waitUntil:'networkidle0'});
  await page.click('.tile-explore'); await page.waitForSelector('.world-options');
  await page.screenshot({path:'art/world-review/world-picker.png'});
  for(const biome of ['meadow','snow']) {

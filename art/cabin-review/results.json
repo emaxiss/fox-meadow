@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "biome": "meadow",
+      "interiorFinds": 24,
+      "outdoorCount": "1",
+      "indoorCount": "3",
+      "preserved": true
+    },
+    {
+      "biome": "snow",
+      "interiorFinds": 24,
+      "outdoorCount": "1",
+      "indoorCount": "3",
+      "preserved": true
+    }
+  ],
+  "errors": []
+}

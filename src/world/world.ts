@@ -1,3 +1,4 @@
+import { CABIN, CABIN_CLEARING, outsideSolid, type Solid } from "./cabin";
 import { navigateAnimal, type Navigation } from "./navigation";
 
 // Pure logic for the meadow world: terrain height, level generation, player
@@ -37,11 +38,15 @@ export const BEAR_GIVE_UP_DISTANCE = 22;
 export const BEAR_CHASE_SECONDS = 14;
 
 export function groundHeight(x: number, z: number): number {
-  return (
-    0.6 * Math.sin(x * 0.11) * Math.cos(z * 0.13) +
-    0.35 * Math.sin(x * 0.23 + z * 0.17) +
-    0.18 * Math.cos(x * 0.41 - z * 0.29)
-  );
+  const natural = (px: number, pz: number) =>
+    0.6 * Math.sin(px * 0.11) * Math.cos(pz * 0.13) +
+    0.35 * Math.sin(px * 0.23 + pz * 0.17) +
+    0.18 * Math.cos(px * 0.41 - pz * 0.29);
+  // A level foundation and threshold, with a soft blend into the hillside.
+  const edge = Math.max(Math.abs(x-CABIN.x)-CABIN.w/2, Math.abs(z-CABIN.z)-CABIN.d/2);
+  const t = Math.max(0,Math.min(1,edge/3));
+  const blend = t*t*(3-2*t);
+  return natural(CABIN.x,CABIN.z)*(1-blend)+natural(x,z)*blend;
 }
 
 export type Rng = () => number;
@@ -89,14 +94,17 @@ export interface Flower extends Point {
   c: number;
 }
 export type Biome = "meadow" | "snow";
-export type CollectibleKind = "acorn" | "berry" | "mushroom" | "crystal";
+export type CollectibleKind = "acorn" | "berry" | "mushroom" | "crystal" | "fish";
 export const WORLD_NAMES: Record<Biome, string> = { meadow: "The Meadow", snow: "Snowfall Valley" };
-export const COLLECTIBLE_NAMES: Record<CollectibleKind, string> = { acorn: "Acorns", berry: "Berries", mushroom: "Mushrooms", crystal: "Crystals" };
+export const COLLECTIBLE_NAMES: Record<CollectibleKind, string> = { acorn: "Acorns", berry: "Berries", mushroom: "Mushrooms", crystal: "Crystals", fish: "Fish" };
 export interface Acorn extends Point {
   kind?: CollectibleKind;
   id: number;
 }
 export interface Level {
+  interior?: boolean;
+  solids?: Solid[];
+  bounds?: { minX: number; maxX: number; minZ: number; maxZ: number };
   biome: Biome;
   seed: number;
   trees: Tree[];
@@ -172,7 +180,7 @@ export function generateLevel(seed = 7, biome: Biome = "meadow"): Level {
   const clearOfOak = (x: number, z: number, min: number) =>
     Math.hypot(x - landmark.x, z - landmark.z) >= min;
   const den = { ...BEAR_DEN };
-  const clearOfDen = (x: number, z: number, min: number) => Math.hypot(x - den.x, z - den.z) >= min && Math.hypot(x - DOG_DEN.x, z - DOG_DEN.z) >= Math.max(min, 6);
+  const clearOfDen = (x: number, z: number, min: number) => outsideSolid({x,z}, CABIN_CLEARING, Math.max(min, 4)) && Math.hypot(x - den.x, z - den.z) >= min && Math.hypot(x - DOG_DEN.x, z - DOG_DEN.z) >= Math.max(min, 6);
 
   const trees: Tree[] = [];
   // forest ring around the meadow: two staggered rows
@@ -249,7 +257,7 @@ export function generateLevel(seed = 7, biome: Biome = "meadow"): Level {
     const d = Math.sqrt(rng()) * (WORLD_RADIUS - 2);
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
-    if (!offPath(x, z, PATH_HALF_WIDTH + 0.4)) continue;
+    if (!offPath(x, z, PATH_HALF_WIDTH + 0.4) || !outsideSolid({x,z},CABIN_CLEARING,2)) continue;
     flowers.push({ x, z, c: Math.floor(rng() * 3) });
   }
 
@@ -289,7 +297,7 @@ export function generateLevel(seed = 7, biome: Biome = "meadow"): Level {
   }
   acorns.forEach((a, i) => { a.kind = variety[i]; });
   if (biome === "snow") trees.forEach(t => { t.kind = 1; });
-  return { seed, biome, trees, rocks, bushes, flowers, acorns, path, landmark, den };
+  return { seed, biome, trees, rocks, bushes, flowers, acorns, path, landmark, den, solids: [CABIN] };
 }
 
 export interface PlayerState {
@@ -333,7 +341,7 @@ export function stepPlayer(
   p: PlayerState,
   input: MoveInput,
   dt: number,
-  level: Pick<Level, "trees" | "rocks"> & Partial<Pick<Level, "bushes" | "landmark">>,
+  level: Pick<Level, "trees" | "rocks"> & Partial<Pick<Level, "bushes" | "landmark" | "solids" | "bounds" | "interior">>,
 ): PlayerState {
   const len = Math.hypot(input.dx, input.dz);
   let { x, z, heading, y, vy } = p;
@@ -358,10 +366,11 @@ export function stepPlayer(
   }
 
   // rock tops the fox is over (and not below) become its floor
-  const here = groundHeight(x, z);
+  const height = level.interior ? () => 0 : groundHeight;
+  const here = height(x, z);
   let ground = 0;
   const above = (r: Rock) => {
-    const top = rockTop(r) + groundHeight(r.x, r.z) - here;
+    const top = rockTop(r) + height(r.x, r.z) - here;
     return y >= top - 0.3 ? top : null;
   };
   for (const r of level.rocks) {
@@ -397,6 +406,17 @@ export function stepPlayer(
   for (const r of level.rocks) if (above(r) === null) pushOut(r.x, r.z, r.s * 0.9 + 0.7);
   for (const b of level.bushes ?? []) if (y < b.s * BUSH_TOP) pushOut(b.x, b.z, b.s * 0.9 + 0.5);
   if (level.landmark) pushOut(level.landmark.x, level.landmark.z, LANDMARK_RADIUS);
+  for (const b of level.solids ?? []) {
+    if (y >= b.h || outsideSolid({x,z},b,0.6)) continue;
+    const rx=b.w/2+.6, rz=b.d/2+.6;
+    const dx=x-b.x, dz=z-b.z;
+    if (rx-Math.abs(dx) < rz-Math.abs(dz)) x=b.x+(dx<0 ? -rx : rx);
+    else z=b.z+(dz<0 ? -rz : rz);
+  }
+  if (level.bounds) {
+    x=Math.max(level.bounds.minX,Math.min(level.bounds.maxX,x));
+    z=Math.max(level.bounds.minZ,Math.min(level.bounds.maxZ,z));
+  }
   return { x, z, heading, speed, y, vy, ground };
 }
 
@@ -452,7 +472,7 @@ export function stepBear(
   bear: BearState,
   fox: { x: number; z: number; y: number },
   dt: number,
-  level: Pick<Level, "trees" | "rocks"> & Partial<Pick<Level, "landmark">>,
+  level: Pick<Level, "trees" | "rocks"> & Partial<Pick<Level, "landmark" | "solids">>,
   home: Point = BEAR_DEN,
   bodyRadius = 1.5,
 ): { bear: BearState; caught: boolean } {
@@ -518,6 +538,7 @@ export function stepBear(
   for (const t of level.trees) pushOut(t.x, t.z, t.r + bodyRadius);
   for (const r of level.rocks) pushOut(r.x, r.z, r.s * 0.9 + bodyRadius * 0.8);
   if (level.landmark) pushOut(level.landmark.x, level.landmark.z, LANDMARK_RADIUS + bodyRadius * 0.4);
+  for (const b of level.solids ?? []) pushOut(b.x,b.z,Math.hypot(b.w,b.d)/2 + bodyRadius);
   const d = Math.hypot(x, z);
   const max = WORLD_RADIUS - 1;
   if (d > max) {

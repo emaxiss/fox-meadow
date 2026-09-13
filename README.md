@@ -50,6 +50,19 @@ Scenery and all collectible/animal meshes are modelled in Blender.
 
 ![Snowfall Valley](docs/images/snowfall-valley.png)
 
+**A log cabin to step inside.** Both outdoor worlds now have a small cabin southwest
+of the starting clearing. Its compact exterior opens into the spacious interior. Walk up to its front door and press **E**, or tap
+**Enter the log cabin**. A separate, roomy lodge interior has a hearth, dining
+table, pantry shelves, beds, reading corner, and a storage chest. Roam its
+open aisles and collect **12 fish and 12 acorns**.
+
+Return to the indoor doorway and press **E** or tap **Go outside** to reappear
+at the cabin in the same meadow or snowy world. Outdoor scenery, animal state,
+and both collections are preserved for the current expedition. Completing a
+collection lets you keep exploring; starting a new layout resets both areas.
+
+![Inside the log cabin](docs/images/cabin-interior.png)
+
 ## How to play
 
 ### Lobby

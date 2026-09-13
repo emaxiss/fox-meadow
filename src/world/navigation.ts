@@ -1,6 +1,6 @@
 import { LANDMARK_RADIUS, WORLD_RADIUS, type Level, type Point } from "./world";
 
-type Obstacles = Pick<Level, "trees" | "rocks"> & Partial<Pick<Level, "landmark">>;
+type Obstacles = Pick<Level, "trees" | "rocks"> & Partial<Pick<Level, "landmark" | "solids">>;
 export interface Navigation { target: Point; route: Point[]; age: number }
 interface Circle extends Point { radius: number }
 const STEP = 2;
@@ -18,6 +18,7 @@ function grid(level: Obstacles, radius: number) {
   const cached = sizes.get(radius);
   if (cached) return cached;
   const circles = [
+    ...(level.solids ?? []).map(s => ({...s,radius:Math.hypot(s.w,s.d)/2+radius+.12})),
     ...level.trees.map(t => ({ ...t, radius: t.r + radius + 0.12 })),
     ...level.rocks.map(r => ({ ...r, radius: r.s * 0.9 + radius * 0.8 + 0.12 })),
     ...(level.landmark ? [{ ...level.landmark, radius: LANDMARK_RADIUS + radius * 0.4 + 0.12 }] : []),

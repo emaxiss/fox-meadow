@@ -2,7 +2,7 @@
   "results": [
     {
       "biome": "meadow",
-      "seed": 3210937355,
+      "seed": 2426858475,
       "finds": 36,
       "checks": [
         "keyboard walk",
@@ -17,7 +17,7 @@
     },
     {
       "biome": "snow",
-      "seed": 987032663,
+      "seed": 2244862426,
       "finds": 36,
       "checks": [
         "keyboard walk",

@@ -1645,3 +1645,14 @@ html, body, #root {
   .meadow-keys .meadow-chip:not(.meadow-chip-touch) { display: none; }
   .meadow-chip-touch { font-size: 10px; }
 }
+/* Cabin doorway and exploration hint */
+.cabin-portal { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 90%; padding: 14px 22px; border: 2px solid #eed5a0; border-radius: 18px; background: #466b5c; color: #fff9e8; box-shadow: 0 5px 22px #30291d44; font: inherit; font-weight: 800; cursor: pointer; }
+.cabin-portal kbd { padding: 3px 7px; border: 1px solid #b9d1bf; border-radius: 5px; font: inherit; }
+.cabin-portal:focus-visible { outline: 3px solid #eaba63; outline-offset: 4px; }
+.cabin-hint { grid-column: 3; grid-row: 1; align-self: start; max-width: 245px; font-size: 11px; line-height: 1.5; }
+.biome-cabin .meadow-title { background: #79543b; }
+.biome-cabin .meadow-progress-fill { background: #b87a43; }
+@media (max-width: 640px) {
+  .cabin-hint { grid-column: 1; grid-row: 2; justify-self: start; max-width: 245px; align-self: start; font-size: 10px; }
+  .cabin-portal { bottom: 66px; width: max-content; padding: 12px 16px; font-size: 13px; }
+}

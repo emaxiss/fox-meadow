@@ -1,3 +1,5 @@
+import { CabinExterior, CabinInterior, FishFinds } from "./CabinScene";
+import { nearDoor } from "./cabin";
 import { Suspense, useEffect, useMemo, useRef, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
@@ -257,10 +259,11 @@ function Hills({ snow }: { snow: boolean }) {
 }
 
 function Acorns({ level, collected }: { level: Level; collected: RefObject<Set<number>> }) {
-  return <>{(["acorn", "berry", "mushroom", "crystal"] as CollectibleKind[]).map(kind =>
+  return <>{(["acorn", "berry", "mushroom", "crystal"] as Exclude<CollectibleKind,"fish">[]).map(kind =>
     <Collectibles key={kind} level={level} collected={collected} kind={kind} />)}</>;
 }
-function Collectibles({ level, collected, kind }: { level: Level; collected: RefObject<Set<number>>; kind: CollectibleKind }) {
+function Collectibles({ level, collected, kind }: { level: Level; collected: RefObject<Set<number>>; kind: Exclude<CollectibleKind,"fish"> }) {
+  const height = level.interior ? () => 0 : groundHeight;
   const finds = useMemo(() => level.acorns.filter(a => (a.kind ?? "acorn") === kind), [level, kind]);
   const name = { acorn: "Acorn", berry: "Berry", mushroom: "Mushroom", crystal: "Crystal" }[kind];
   const { nodes } = useGLTF(KIT_URL) as unknown as { nodes: KitNodes };
@@ -278,7 +281,7 @@ function Collectibles({ level, collected, kind }: { level: Level; collected: Ref
     if (!a || !b) return;
     finds.forEach((ac, i) => {
       const gone = collected.current.has(ac.id);
-      const y = groundHeight(ac.x, ac.z) + 0.22 + 0.1 * Math.sin(t * 2.4 + i);
+      const y = height(ac.x, ac.z) + 0.22 + 0.1 * Math.sin(t * 2.4 + i);
       P.set(ac.x, y, ac.z);
       E.set(0, t * 1.3 + i, 0.18);
       Q.setFromEuler(E);
@@ -572,7 +575,11 @@ export function MeadowAnimal({ animal, kind }: { animal: RefObject<BearState | D
   );
 }
 
+export interface WorldSnapshot { player: PlayerState; bear: BearState; dog: DogState }
+
 export interface WorldSceneProps {
+  snapshot?: RefObject<WorldSnapshot>;
+  onDoor?: (near: boolean) => void;
   parts: FoxParts;
   level: Level;
   controls: RefObject<Controls>;
@@ -588,7 +595,10 @@ export interface WorldSceneProps {
   onCaught?: (animal: "bear" | "dog") => void;
 }
 
-function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, onBear, onDog, onCaught }: WorldSceneProps) {
+function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, onBear, onDog, onCaught, snapshot, onDoor }: WorldSceneProps) {
+  const height = level.interior ? () => 0 : groundHeight;
+  const lastDoor = useRef(false);
+  const ready = useRef(!snapshot);
   const camera = useThree((s) => s.camera);
   const foxGroup = useRef<THREE.Group>(null);
   const light = useRef<THREE.DirectionalLight>(null);
@@ -611,10 +621,20 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
   const lastGrowl = useRef(0);
   const dog = useRef<DogState>({ ...START_DOG });
   const lastBark = useRef(0);
-  const callbacks = useRef({ onPickup, onComplete, onBear, onDog, onCaught });
   useEffect(() => {
-    callbacks.current = { onPickup, onComplete, onBear, onDog, onCaught };
-  }, [onPickup, onComplete, onBear, onDog, onCaught]);
+    if (!snapshot) return;
+    const initial = snapshot.current;
+    player.current = { ...snapshot.current.player };
+    bear.current = { ...snapshot.current.bear };
+    dog.current = { ...snapshot.current.dog };
+    camYaw.current = player.current.heading;
+    ready.current = true;
+    return () => { if (snapshot.current !== initial) return; snapshot.current = { player: {...player.current}, bear: {...bear.current}, dog: {...dog.current} }; };
+  }, [snapshot]);
+  const callbacks = useRef({ onPickup, onComplete, onBear, onDog, onCaught, onDoor });
+  useEffect(() => {
+    callbacks.current = { onPickup, onComplete, onBear, onDog, onCaught, onDoor };
+  }, [onPickup, onComplete, onBear, onDog, onCaught, onDoor]);
 
   // dev-only: lets a script drop the fox somewhere (screenshots, bug repros)
   useEffect(() => {
@@ -640,6 +660,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
+    if (!ready.current) return;
     let p = player.current;
 
     if (!paused) {
@@ -654,52 +675,57 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
       if (wasGrounded && !grounded(p)) sfx.jump();
       else if (!wasGrounded && grounded(p)) sfx.land();
 
-      // the bear
-      const before = bear.current.mode;
-      const r = stepBear(bear.current, { x: p.x, z: p.z, y: p.y }, dt, level);
-      bear.current = r.bear;
-      if (r.bear.mode !== before) {
-        callbacks.current.onBear?.(r.bear.mode);
-        if (r.bear.mode === "waking") sfx.grunt();
-        if (r.bear.mode === "chasing") {
+      if (!level.interior) {
+        // the bear
+        const before = bear.current.mode;
+        const r = stepBear(bear.current, { x: p.x, z: p.z, y: p.y }, dt, level);
+        bear.current = r.bear;
+        if (r.bear.mode !== before) {
+          callbacks.current.onBear?.(r.bear.mode);
+          if (r.bear.mode === "waking") sfx.grunt();
+          if (r.bear.mode === "chasing") {
+            sfx.growl();
+            lastGrowl.current = t;
+          }
+        } else if (r.bear.mode === "chasing" && t - lastGrowl.current > 2.6) {
           sfx.growl();
           lastGrowl.current = t;
         }
-      } else if (r.bear.mode === "chasing" && t - lastGrowl.current > 2.6) {
-        sfx.growl();
-        lastGrowl.current = t;
-      }
-      if (r.caught) {
-        sfx.hit();
-        p = { ...START_PLAYER };
-        player.current = p;
-        callbacks.current.onCaught?.("bear");
-      }
-      if (level.biome === "meadow") {
-        const dogBefore = dog.current.mode;
-        const d = stepDog(dog.current, { x: p.x, z: p.z, y: p.y }, dt, level);
-        dog.current = d.dog;
-        if (d.dog.mode !== dogBefore) {
-          callbacks.current.onDog?.(d.dog.mode);
-          if (d.dog.mode === "waking" || d.dog.mode === "chasing") {
-            sfx.bark();
-            lastBark.current = t;
-          }
-        } else if (d.dog.mode === "chasing" && t - lastBark.current > 2.6) {
-          sfx.bark();
-          lastBark.current = t;
-        }
-        if (d.caught) {
+        if (r.caught) {
           sfx.hit();
           p = { ...START_PLAYER };
           player.current = p;
-          callbacks.current.onCaught?.("dog");
+          callbacks.current.onCaught?.("bear");
+        }
+        if (level.biome === "meadow") {
+          const dogBefore = dog.current.mode;
+          const d = stepDog(dog.current, { x: p.x, z: p.z, y: p.y }, dt, level);
+          dog.current = d.dog;
+          if (d.dog.mode !== dogBefore) {
+            callbacks.current.onDog?.(d.dog.mode);
+            if (d.dog.mode === "waking" || d.dog.mode === "chasing") {
+              sfx.bark();
+              lastBark.current = t;
+            }
+          } else if (d.dog.mode === "chasing" && t - lastBark.current > 2.6) {
+            sfx.bark();
+            lastBark.current = t;
+          }
+          if (d.caught) {
+            sfx.hit();
+            p = { ...START_PLAYER };
+            player.current = p;
+            callbacks.current.onCaught?.("dog");
+          }
         }
       }
     } else {
       p = { ...p, speed: 0 };
       player.current = p;
     }
+
+    const atDoor = nearDoor(p, !!level.interior);
+    if (atDoor !== lastDoor.current) { lastDoor.current = atDoor; callbacks.current.onDoor?.(atDoor); }
 
     // gait
     const m = motion.current;
@@ -722,7 +748,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
     // fox
     const fox = foxGroup.current;
     if (fox) {
-      fox.position.set(p.x, groundHeight(p.x, p.z) + p.y, p.z);
+      fox.position.set(p.x, height(p.x, p.z) + p.y, p.z);
       // nose up on the rise, down on the fall
       const pitch = THREE.MathUtils.clamp(-p.vy * 0.035, -0.4, 0.4) * m.air;
       fox.rotation.set(pitch, p.heading, 0, "YXZ");
@@ -747,9 +773,10 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
     }
     // pull in when a crown would swallow the camera; two passes, since
     // shortening for one tree can land the camera in the next
-    let dist = CAM_DIST * controls.current.zoom;
-    const sy = Math.sin(camYaw.current) * Math.cos(orbit.pitch);
-    const cy = Math.cos(camYaw.current) * Math.cos(orbit.pitch);
+    let dist = (level.interior ? 20 : CAM_DIST) * controls.current.zoom;
+    const pitch = level.interior ? Math.max(.72,orbit.pitch) : orbit.pitch;
+    const sy = Math.sin(camYaw.current) * Math.cos(pitch);
+    const cy = Math.cos(camYaw.current) * Math.cos(pitch);
     for (let pass = 0; pass < 2; pass++) {
       for (const tr of level.trees) {
         if (Math.hypot(tr.x - p.x, tr.z - p.z) > dist + 6) continue;
@@ -758,10 +785,14 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
         if (d < r) dist = Math.max(3.4, dist - (r - d) - 0.4);
       }
     }
-    const cx = p.x - sy * dist;
-    const cz = p.z - cy * dist;
+    let cx = p.x - sy * dist;
+    let cz = p.z - cy * dist;
+    if (level.bounds) {
+      cx = THREE.MathUtils.clamp(cx,level.bounds.minX-12,level.bounds.maxX+12);
+      cz = THREE.MathUtils.clamp(cz,level.bounds.minZ-12,level.bounds.maxZ+12);
+    }
     // never below the grass, however low the player drags it
-    const cyGoal = Math.max(groundHeight(p.x, p.z) + Math.sin(orbit.pitch) * dist + 0.6, groundHeight(cx, cz) + 0.7);
+    const cyGoal = Math.max(height(p.x, p.z) + Math.sin(pitch) * dist + 0.6, height(cx, cz) + 0.7);
     camGoal.set(cx, cyGoal, cz);
     if (!started.current) {
       camera.position.copy(camGoal);
@@ -769,7 +800,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
     } else {
       camera.position.lerp(camGoal, 1 - Math.exp(-6 * dt));
     }
-    look.set(p.x, groundHeight(p.x, p.z) + 1.0, p.z);
+    look.set(p.x, height(p.x, p.z) + 1.0, p.z);
     camera.lookAt(look);
 
     // shadow light rides along so the map stays sharp around the fox
@@ -787,7 +818,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
         for (const id of ids) {
           collected.current.add(id);
           const a = level.acorns[id];
-          puffs.current.push(new THREE.Vector3(a.x, groundHeight(a.x, a.z) + 0.15, a.z));
+          puffs.current.push(new THREE.Vector3(a.x, height(a.x, a.z) + 0.15, a.z));
         }
         const n = collected.current.size;
         playPickup(n);
@@ -825,8 +856,9 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
         <FoxModel parts={parts} motion={motion} />
       </group>
       <Acorns level={level} collected={collected} />
-      <MeadowAnimal animal={bear} kind={level.biome === "snow" ? "Polar" : "Bear"} />
-      {level.biome === "meadow" && <MeadowAnimal animal={dog} kind="Dog" />}
+      {level.interior && <FishFinds level={level} collected={collected} />}
+      {!level.interior && <MeadowAnimal animal={bear} kind={level.biome === "snow" ? "Polar" : "Bear"} />}
+      {!level.interior && level.biome === "meadow" && <MeadowAnimal animal={dog} kind="Dog" />}
       <Puffs queue={puffs} />
     </group>
   );
@@ -852,7 +884,7 @@ function Snowfall() {
 
 export function WorldScene(props: WorldSceneProps) {
   const snow = props.level.biome === "snow";
-  const sky = snow ? "#C5DCEB" : SKY;
+  const sky = props.level.interior ? "#544332" : snow ? "#C5DCEB" : SKY;
   return (
     <Canvas
       shadows
@@ -866,10 +898,13 @@ export function WorldScene(props: WorldSceneProps) {
       <hemisphereLight args={[sky, snow ? "#92B4CB" : "#6E9B4E", 0.9]} />
       <directionalLight position={[-20, 12, -16]} intensity={0.35} color="#BFD8E8" />
       <Suspense fallback={null}>
-        <Terrain level={props.level} />
-        <Hills snow={snow} />
-        {snow && <Snowfall />}
-        <Scenery level={props.level} />
+        {props.level.interior ? <CabinInterior snow={snow} /> : <>
+          <Terrain level={props.level} />
+          <Hills snow={snow} />
+          {snow && <Snowfall />}
+          <Scenery level={props.level} />
+          <CabinExterior snow={snow} />
+        </>}
         <Sim {...props} />
       </Suspense>
     </Canvas>
