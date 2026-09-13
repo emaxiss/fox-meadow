@@ -22,15 +22,15 @@ function ResidentModel({story,id,paused,indoor}:{story:RefObject<CabinStory>;id:
     g.visible=!!r && r.area===(indoor?"cabin":"outdoor");if(!r||!g.visible)return;
     const dt=paused?0:Math.min(delta,.05);phase.current+=dt*(r.speed>.1?r.speed*2.4:3);
     const sitting=r.mode==="sitting" || r.mode==="petting" && r.resume==="sitting";
-    const pet=r.mode==="petting", chasing=r.mode==="chasing", stride=r.speed>.1?Math.sin(phase.current)*.6:0;
+    const pet=r.mode==="petting", fleeing=r.mode==="fleeing", chasing=r.mode==="chasing", stride=r.speed>.1?Math.sin(phase.current)*.6:0;
     g.position.set(r.x,indoor?0:groundHeight(r.x,r.z),r.z);g.rotation.y=r.heading;
     b.position.y=THREE.MathUtils.damp(b.position.y,sitting?1.12:pet?.87:1.28,12,dt);
-    b.rotation.x=THREE.MathUtils.damp(b.rotation.x,pet?.3:chasing?.13:0,12,dt);
+    b.rotation.x=THREE.MathUtils.damp(b.rotation.x,pet?.3:(chasing||fleeing)?.13:0,12,dt);
     hips.current.forEach((leg,i)=>{if(leg)leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,sitting?-Math.PI/2:pet?-.45:stride*(i?1:-1),14,dt);});
     knees.current.forEach(k=>{if(k)k.rotation.x=THREE.MathUtils.damp(k.rotation.x,sitting?Math.PI/2:pet?1.1:0,14,dt);});
-    arms.current.forEach((arm,i)=>{if(arm)arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,pet?(i===0?-.8+Math.sin(phase.current*2)*.2:-.2):sitting?-.65:chasing?-1:stride*(i?-1:1)*.7,14,dt);});
+    arms.current.forEach((arm,i)=>{if(arm)arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,pet?(i===0?-.8+Math.sin(phase.current*2)*.2:-.2):sitting?-.65:fleeing?-2.1+stride*.3:chasing?-1:stride*(i?-1:1)*.7,14,dt);});
     if(heart.current){heart.current.visible=pet;heart.current.position.y=3.5+Math.sin(phase.current)*.1;}
-    if(alert.current)alert.current.visible=r.mode==="startled"||chasing;
+    if(alert.current)alert.current.visible=r.mode==="startled"||chasing||fleeing;
   });
   return <group ref={root} visible={false} name={`resident-${id}`}>
     <group ref={body} position={[0,1.28,0]}>

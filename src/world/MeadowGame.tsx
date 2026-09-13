@@ -50,6 +50,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
   const [stick, setStick] = useState<StickView | null>(null);
   const [looking, setLooking] = useState(false);
   const [musicOn, setMusic] = useState(isMeadowMusicOn);
+  const [bearFollowingPerson, setBearFollowingPerson] = useState(false);
   const [bearMode, setBearMode] = useState<BearMode>("sleeping");
   const [dogMode, setDogMode] = useState<DogMode>("sleeping");
   const [toast, setToast] = useState<string | null>(null);
@@ -64,9 +65,9 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
   const dragged = useRef(false);
 
   const foxName = parts.name.trim() || "Your fox";
-  const animalAlert = indoor ? null : bearMode === "chasing" ? `${bearIcon} Run! Get on a rock!`
+  const animalAlert = indoor ? null : bearMode === "chasing" ? (bearFollowingPerson ? `${bearIcon} The bear is chasing a visitor!` : `${bearIcon} Run! Get on a rock!`)
     : dogMode === "chasing" ? "🐶 The dog is chasing! Run or climb a rock!"
-    : bearMode === "waking" ? `${bearIcon} Uh oh... it is waking up!`
+    : bearMode === "waking" ? (bearFollowingPerson ? `${bearIcon} A visitor woke the bear!` : `${bearIcon} Uh oh... it is waking up!`)
     : dogMode === "waking" ? "🐶 Too close! Give the dog some space!" : null;
 
   useEffect(() => {
@@ -116,7 +117,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
   }
 
   const onPickup = useCallback((n: number) => { setCount(n); setFoundIds(new Set(collected.current)); }, []);
-  const onBear = useCallback((mode: BearMode) => setBearMode(mode), []);
+  const onBear = useCallback((mode: BearMode, followingPerson = false) => { setBearMode(mode); setBearFollowingPerson(followingPerson); }, []);
   const onDog = useCallback((mode: DogMode) => setDogMode(mode), []);
   const onCaught = useCallback((animal: "bear" | "dog") => {
     setToast(animal === "dog" ? "🐶 The dog caught you! Back to the start" : `${bearIcon} The ${biome === "snow" ? "polar bear" : "bear"} got you! Back to the start`);
@@ -149,7 +150,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
   }, [indoor,setDone]);
   const onCabinEvent = useCallback((event:CabinEvent) => {
     if(event==="caught") changeArea();
-    setToast({key:"🗝 Key found! It opens the big chest.",locked:"🔒 Locked! Search the cabin for a small golden key.",opened:"The chest is open! Grab the valuables, then run!",pet:"♥ A gentle pat for a curious fox.",caught:"The residents showed you outside. Your finds are safe.",valuables:"💎 Gold coins, a ruby, and a sapphire collected!"}[event]);
+    setToast({key:"🗝 Key found! It opens the big chest.",locked:"🔒 Locked! Search the cabin for a small golden key.",opened:"The chest is open! Grab the valuables, then run!",pet:"♥ A gentle pat for a curious fox.",caught:"The residents showed you outside. Your finds are safe.",valuables:"💎 Gold coins, a ruby, and a sapphire collected!","bear-caught":"A visitor fled back to the cabin after the bear caught them."}[event]);
     window.clearTimeout(toastTimer.current);
     toastTimer.current=window.setTimeout(()=>setToast(null),3200);
   },[changeArea]);
@@ -174,6 +175,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
     setSeed(s => (s + 1) >>> 0);
     Object.assign(controls.current, createControls());
     setBearMode("sleeping");
+    setBearFollowingPerson(false);
     setDogMode("sleeping");
     window.clearTimeout(toastTimer.current);
     setToast(null);
@@ -293,6 +295,7 @@ export function MeadowGame({ parts, biome = "meadow", onExit }: { parts: FoxPart
           onDoor={setNearPortal}
           cabinStory={story}
           residentWorlds={residentWorlds}
+          outdoorSnapshot={outdoorSnapshot}
           onCabinStatus={setCabinState}
           onCabinEvent={onCabinEvent}
           parts={parts}

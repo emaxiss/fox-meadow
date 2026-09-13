@@ -1,3 +1,4 @@
+import { stepBearEncounter, type BearTarget } from "./bearEncounter";
 import type { ResidentWorlds } from "./residentRoaming";
 import { CabinResidentsScene } from "./CabinResidentsScene";
 import { cabinStatus, stepCabinStory, type CabinStory, type CabinStatus, type CabinEvent } from "./cabinResidents";
@@ -578,11 +579,12 @@ export function MeadowAnimal({ animal, kind }: { animal: RefObject<BearState | D
   );
 }
 
-export interface WorldSnapshot { player: PlayerState; bear: BearState; dog: DogState }
+export interface WorldSnapshot { player: PlayerState; bear: BearState; dog: DogState; bearTarget?: BearTarget | null }
 
 export interface WorldSceneProps {
   cabinStory?: RefObject<CabinStory>;
   residentWorlds?: ResidentWorlds;
+  outdoorSnapshot?: RefObject<WorldSnapshot>;
   onCabinStatus?: (status: CabinStatus) => void;
   onCabinEvent?: (event: CabinEvent) => void;
   snapshot?: RefObject<WorldSnapshot>;
@@ -596,13 +598,13 @@ export interface WorldSceneProps {
   onPickup: (count: number) => void;
   onComplete: () => void;
   /** The bear woke, gave up, or went back to sleep. */
-  onBear?: (mode: BearMode) => void;
+  onBear?: (mode: BearMode, followingPerson?: boolean) => void;
   onDog?: (mode: DogMode) => void;
   /** An animal caught the fox: it is back at the start. */
   onCaught?: (animal: "bear" | "dog") => void;
 }
 
-function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup, onComplete, onBear, onDog, onCaught, snapshot, onDoor, cabinStory: cabinStoryRef, onCabinStatus, onCabinEvent, residentWorlds }: WorldSceneProps) {
+function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup, onComplete, onBear, onDog, onCaught, snapshot, onDoor, cabinStory: cabinStoryRef, onCabinStatus, onCabinEvent, residentWorlds, outdoorSnapshot: outdoorSnapshotRef }: WorldSceneProps) {
   const height = level.interior ? () => 0 : groundHeight;
   const lastDoor = useRef(false);
   const lastCabinStatus = useRef("");
@@ -628,7 +630,9 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
   const started = useRef(false);
 
   const bear = useRef<BearState>({ ...START_BEAR });
+  const bearTarget = useRef<BearTarget | null>(null);
   const lastGrowl = useRef(0);
+  const bearReported = useRef(false);
   const dog = useRef<DogState>({ ...START_DOG });
   const lastBark = useRef(0);
   useEffect(() => {
@@ -636,10 +640,11 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
     const initial = snapshot.current;
     player.current = { ...snapshot.current.player };
     bear.current = { ...snapshot.current.bear };
+    bearTarget.current = snapshot.current.bearTarget ?? null;
     dog.current = { ...snapshot.current.dog };
     camYaw.current = player.current.heading;
     ready.current = true;
-    return () => { if (snapshot.current !== initial) return; snapshot.current = { player: {...player.current}, bear: {...bear.current}, dog: {...dog.current} }; };
+    return () => { if (snapshot.current !== initial) return; snapshot.current = { player: {...player.current}, bear: {...bear.current}, bearTarget: bearTarget.current, dog: {...dog.current} }; };
   }, [snapshot]);
   const callbacks = useRef({ onPickup, onComplete, onBear, onDog, onCaught, onDoor, onCabinStatus, onCabinEvent });
   useEffect(() => {
@@ -650,14 +655,15 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     const w = window as unknown as {
-      __meadow?: { teleport: (x: number, z: number, heading?: number) => void; bear: () => BearState; dog: () => DogState; player: () => PlayerState; level: () => Level; story: () => CabinStory | undefined; visibleResidents: () => number[] };
+      __meadow?: { teleport: (x: number, z: number, heading?: number) => void; bear: () => BearState; dog: () => DogState; player: () => PlayerState; level: () => Level; story: () => CabinStory | undefined; visibleResidents: () => number[]; bearTarget: () => BearTarget | null };
     };
     w.__meadow = {
       teleport: (x, z, heading = player.current.heading) => {
         player.current = { ...player.current, x, z, heading, y: 0, vy: 0, ground: 0 };
         camYaw.current = heading;
       },
-      bear: () => bear.current,
+      bear: () => level.interior && outdoorSnapshotRef ? outdoorSnapshotRef.current.bear : bear.current,
+      bearTarget: () => level.interior && outdoorSnapshotRef ? outdoorSnapshotRef.current.bearTarget ?? null : bearTarget.current,
       dog: () => dog.current,
       player: () => player.current,
       level: () => level,
@@ -667,7 +673,7 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
     return () => {
       delete w.__meadow;
     };
-  }, [level, cabinStoryRef, scene]);
+  }, [level, cabinStoryRef, scene, outdoorSnapshotRef]);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -696,13 +702,26 @@ function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup,
         result.events.forEach(event=>callbacks.current.onCabinEvent?.(event));
         if(result.events.includes("caught")) return;
       }
+      let encounter: ReturnType<typeof stepBearEncounter> | undefined;
+      let bearTargetChanged = false;
+      if (cabinStoryRef && residentWorlds && (!level.interior || outdoorSnapshotRef)) {
+        const outdoorState = level.interior ? outdoorSnapshotRef!.current : undefined;
+        const previousTarget = outdoorState ? outdoorState.bearTarget ?? null : bearTarget.current;
+        encounter = stepBearEncounter(outdoorState?.bear ?? bear.current, previousTarget, cabinStoryRef.current.residents,
+          level.interior ? null : p, dt, residentWorlds.outdoor, residentWorlds.cabin);
+        cabinStoryRef.current = { ...cabinStoryRef.current, residents: encounter.residents };
+        if (outdoorState && outdoorSnapshotRef) { outdoorSnapshotRef.current={...outdoorState,bear:encounter.bear,bearTarget:encounter.target}; }
+        else { bearTargetChanged=JSON.stringify(previousTarget)!==JSON.stringify(encounter.target); bearTarget.current=encounter.target; }
+        if (encounter.caughtResident !== null) callbacks.current.onCabinEvent?.("bear-caught");
+      }
       if (!level.interior) {
         // the bear
         const before = bear.current.mode;
-        const r = stepBear(bear.current, { x: p.x, z: p.z, y: p.y }, dt, level);
+        const r = encounter ? { bear: encounter.bear, caught: encounter.foxCaught } : stepBear(bear.current, { x: p.x, z: p.z, y: p.y }, dt, level);
         bear.current = r.bear;
-        if (r.bear.mode !== before) {
-          callbacks.current.onBear?.(r.bear.mode);
+        if (r.bear.mode !== before || bearTargetChanged || !bearReported.current) {
+          bearReported.current=true;
+          callbacks.current.onBear?.(r.bear.mode, encounter?.target?.kind === "resident");
           if (r.bear.mode === "waking") sfx.grunt();
           if (r.bear.mode === "chasing") {
             sfx.growl();

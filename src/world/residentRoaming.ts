@@ -1,5 +1,5 @@
 import { CABIN_DOOR, CABIN_EXIT, CABIN_RETURN, outsideSolid } from "./cabin";
-import { DOG_DEN, LANDMARK_RADIUS, WORLD_RADIUS, type Level, type Point } from "./world";
+import { BEAR_DEN, DOG_DEN, LANDMARK_RADIUS, WORLD_RADIUS, type Level, type Point } from "./world";
 import { navigateAnimal, type Navigation } from "./navigation";
 import { residentCanStand, residentTarget } from "./residentNavigation";
 import type { Resident } from "./cabinResidents";
@@ -23,7 +23,7 @@ export function turnResident(h: number, p: Point, q: Point, dt: number) {
   return h + Math.max(-4.5 * dt, Math.min(4.5 * dt, diff));
 }
 const outdoorCaches = new WeakMap<Level, Level>();
-function outdoorNavigationLevel(level: Level) {
+export function outdoorNavigationLevel(level: Level) {
   const cached = outdoorCaches.get(level);
   if (cached) return cached;
   const result: Level = { ...level, trees: [...level.trees, ...level.bushes.map(b => ({ ...b, r: b.s * .9, h: b.s, kind: 0 }))] };
@@ -56,9 +56,10 @@ function chooseStop(r: Resident, level: Level) {
   } else {
     // Most outings visit the dog's clearing, with detours through the yard and trail.
     const pick = residentRandom(r);
-    const center = pick < .6 ? DOG_DEN : pick < .8 ? { x: 0, z: 0 } : { x: -8, z: -19 };
+    const forest = pick >= .5 && pick < .65;
+    const center = pick < .5 ? DOG_DEN : forest ? BEAR_DEN : pick < .85 ? { x: 0, z: 0 } : { x: -8, z: -19 };
     for (let attempt = 0; attempt < 24; attempt++) {
-      const angle = residentRandom(r) * Math.PI * 2, radius = 2.5 + residentRandom(r) * 3;
+      const angle = residentRandom(r) * Math.PI * 2, radius = (forest ? 1.5 : 2.5) + residentRandom(r) * 3;
       const p = { x: center.x + Math.sin(angle) * radius, z: center.z + Math.cos(angle) * radius };
       if (outdoorResidentCanStand(p, level)) { r.target = p; return; }
     }
@@ -128,3 +129,12 @@ export function stepResidentRoaming(r: Resident, dt: number, cabin: Level | unde
   }
 }
 export type OutdoorResidentRoute = Navigation;
+
+export function resumeResidentRoaming(r: Resident, level: Level) {
+  r.mode="walking"; r.timer=0; r.fleeTarget=undefined;
+  chooseStop(r,level);
+}
+export function shelterResident(r: Resident, cabin: Level) {
+  r.fleeTarget=undefined;
+  transfer(r,"cabin",cabin);
+}

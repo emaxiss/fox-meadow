@@ -1,0 +1,22 @@
+[
+  {
+    "biome": "meadow",
+    "mobile": false,
+    "personFlees": true,
+    "bearChasesPerson": true,
+    "catchDoesNotResetFox": true,
+    "offscreenEncounter": true,
+    "targetSurvivesDoorway": true,
+    "errors": []
+  },
+  {
+    "biome": "snow",
+    "mobile": true,
+    "personFlees": true,
+    "bearChasesPerson": true,
+    "catchDoesNotResetFox": true,
+    "offscreenEncounter": true,
+    "targetSurvivesDoorway": true,
+    "errors": []
+  }
+]

@@ -3,7 +3,7 @@ export { RESIDENT_SEATS } from "./residentRoaming";
 import { CABIN_FURNITURE, outsideSolid } from "./cabin";
 import { DOG_DEN, mulberry32, type Level, type Point } from "./world";
 import { residentCanReach, residentCanStand, residentTarget, type ResidentRoute } from "./residentNavigation";
-export type ResidentMode = "walking" | "sitting" | "petting" | "startled" | "chasing";
+export type ResidentMode = "walking" | "sitting" | "petting" | "startled" | "chasing" | "fleeing";
 export interface Resident extends Point {
   id: number;
   heading: number;
@@ -17,6 +17,8 @@ export interface Resident extends Point {
   randomState: number;
   stuckTime: number;
   outdoorRoute?: OutdoorResidentRoute;
+  fleeTarget?: Point;
+  bearCooldown?: number;
   speed: number;
   resume: "walking" | "sitting";
   route?: ResidentRoute;
@@ -38,7 +40,7 @@ export interface CabinStatus {
   outsideCount: number;
   petting: boolean;
 }
-export type CabinEvent = "key" | "locked" | "opened" | "pet" | "caught" | "valuables";
+export type CabinEvent = "key" | "locked" | "opened" | "pet" | "caught" | "valuables" | "bear-caught";
 export const TREASURE_CHEST = CABIN_FURNITURE.find(f => f.kind === "chest")!;
 export const CHEST_APPROACH = { x: TREASURE_CHEST.x, z: TREASURE_CHEST.z - TREASURE_CHEST.d / 2 - .8 };
 export const KEY_HIDING_PLACES: Point[] = [{ x: -12.3, z: 5 }, { x: 12.3, z: 6.5 }, { x: 5, z: 15 }, { x: 10.8, z: 15.5 }, { x: 12.3, z: -7.2 }, { x: -4.2, z: 12 }];
@@ -99,6 +101,8 @@ export function stepCabinStory(story: CabinStory, fox: Point & {
     events.push("valuables");
   }
   for (const r of next.residents) {
+    // The outdoor bear encounter owns fleeing movement in either view.
+    if (r.mode === "fleeing" && r.area === "outdoor") continue;
     r.speed = 0;
     const sameArea = r.area === (indoor ? "cabin" : "outdoor");
     const hostile = indoor && next.chestOpen && sameArea;

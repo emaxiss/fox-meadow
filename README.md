@@ -60,8 +60,14 @@ open aisles and collect **12 fish and 12 acorns**.
 own random walks, sitting breaks, and visits through the front door. They keep
 moving in both areas while you play, so the cabin can sometimes be completely
 empty. A small counter shows how many are inside and outside. Outdoors they
-wander through the yard, trail, and the dog's clearing; the dog keeps its usual
+wander through the yard, trail, forest, and the dog's clearing; the dog keeps its usual
 sleeping, walking, and proximity chase behavior.
+
+People who get too close to the bear run away, and either the meadow bear or
+polar bear can chase them. The bear keeps its chosen target during a chase.
+If it catches a person, that person returns to the cabin; your fox and finds
+stay where they are. Outdoor encounters continue while you explore indoors,
+and there are still exactly three people shared between both areas.
 
 Bump into a friendly person for a gentle pet and a little heart. Find the small
 golden key hidden among the furniture, then approach the chest and press **E**
