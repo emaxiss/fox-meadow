@@ -26,7 +26,8 @@ try {
    assert.ok(await page.evaluate(()=>window.__meadow.story().residents.every(r=>r.mode!=='chasing')));
   }
   await enter();await visibleCorrect();
-  const outdoorsBefore=await page.evaluate(()=>({...window.__meadow.story().residents[2]}));await wait(1500);
+  const outdoorsBefore=await page.evaluate(()=>({...window.__meadow.story().residents[2]}));
+  await page.waitForFunction(before=>{const r=window.__meadow.story().residents[2];return Math.hypot(r.x-before.x,r.z-before.z)>.1;},{timeout:8000},outdoorsBefore);
   const outdoorsAfter=await page.evaluate(()=>({...window.__meadow.story().residents[2]}));
   assert.ok(Math.hypot(outdoorsBefore.x-outdoorsAfter.x,outdoorsBefore.z-outdoorsAfter.z)>.1);
   // Expire visits, not positions: both indoor people must physically find and walk to the door.
