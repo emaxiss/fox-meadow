@@ -20,7 +20,9 @@ export const CABIN_FURNITURE = [
   { kind: "pantry", x: -11, z: 12, w: 2.7, d: 6, h: 4.5 },
   { kind: "books", x: 10.5, z: -10, w: 3, d: 2.2, h: 3.8 },
   { kind: "chair", x: 8, z: -6, w: 2.4, d: 2.4, h: 2.5 },
-  { kind: "chest", x: -10, z: -10, w: 4, d: 2.4, h: 1.6 },
+  { kind: "chest", x: -10, z: -10, w: 4.6, d: 2.8, h: 2.4 },
+  { kind: "stool", x: -7, z: -1.1, w: 1.3, d: 1.3, h: 1.05 },
+  { kind: "stool", x: -7, z: 7.1, w: 1.3, d: 1.3, h: 1.05 },
 ] as const;
 
 export function nearDoor(p: Point & { y: number }, indoor: boolean): boolean {
@@ -37,7 +39,7 @@ export function generateCabin(seed: number, biome: Biome): Level {
   const rng = mulberry32(seed ^ 0xcab1);
   const acorns: Level["acorns"] = [];
   const candidates: Point[] = [];
-  for (let z = -10; z <= 13; z += 3.5) for (let x = -10.5; x <= 11; x += 3.5) {
+  for (let z = -10; z <= 13; z += 3) for (let x = -10.5; x <= 11; x += 3) {
     const p = { x: x+(rng()-.5)*.4, z: z+(rng()-.5)*.4 };
     if (CABIN_FURNITURE.every(s => outsideSolid(p,s,1.2)) && Math.hypot(p.x,p.z-CABIN_SPAWN.z)>3) candidates.push(p);
   }

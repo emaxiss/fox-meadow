@@ -2,6 +2,7 @@ import { useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CABIN, CABIN_EXTERIOR_SCALE, CABIN_FURNITURE } from "./cabin";
+import type { CabinStory } from "./cabinResidents";
 import { groundHeight, type Level } from "./world";
 
 type Vec = [number, number, number];
@@ -64,7 +65,7 @@ export function CabinExterior({ snow }: { snow: boolean }) {
   </group>;
 }
 
-function Furniture({ item }: { item: typeof CABIN_FURNITURE[number] }) {
+function Furniture({ item, story }: { item: typeof CABIN_FURNITURE[number]; story?: RefObject<CabinStory> }) {
   const {kind,x,z,w,d}=item;
   return <group position={[x,0,z]}>
     {kind === "table" && <>
@@ -104,15 +105,41 @@ function Furniture({ item }: { item: typeof CABIN_FURNITURE[number] }) {
       <Box at={[0,1.4,-.15]} size={[w,.3,d]} color="#859B74" />
       <Box at={[0,2,d/2-.2]} size={[w,1.4,.5]} color="#859B74" />
     </>}
-    {kind === "chest" && <>
-      <Box at={[0,.8,0]} size={[w,1.6,d]} color="#A27645" />
-      {[-1,1].map(s=><Box key={s} at={[s*1.3,.82,0]} size={[.2,1.65,d+.1]} color="#625544" />)}
-      <Box at={[0,.8,-d/2-.05]} size={[.4,.5,.1]} color="#E4BE6A" />
+    {kind === "stool" && <>
+      <mesh position={[0,.95,0]} castShadow><cylinderGeometry args={[.65,.65,.2,16]} /><meshStandardMaterial color="#C99961" /></mesh>
+      {[-1,1].flatMap(x=>[-1,1].map(z=><Box key={`${x}${z}`} at={[x*.38,.45,z*.38]} size={[.16,.9,.16]} color="#795435" />))}
     </>}
+    {kind === "chest" && <TreasureChest w={w} d={d} story={story} />}
   </group>;
 }
 
-export function CabinInterior({ snow }: { snow: boolean }) {
+function TreasureChest({w,d,story}:{w:number;d:number;story?:RefObject<CabinStory>}) {
+  const lid=useRef<THREE.Group>(null), lock=useRef<THREE.Group>(null);
+  useFrame((_,delta)=>{
+    if(lid.current)lid.current.rotation.x=THREE.MathUtils.damp(lid.current.rotation.x,story?.current.chestOpen?1.3:0,5,Math.min(delta,.05));
+    if(lock.current)lock.current.visible=!story?.current.chestOpen;
+  });
+  return <>
+    <Box at={[0,.18,0]} size={[w-.3,.36,d-.3]} color="#755033" />
+    {[-1,1].map(s=><group key={s}>
+      <Box at={[s*(w/2-.13),1.05,0]} size={[.26,1.8,d]} color="#A6753F" />
+      <Box at={[0,1.05,s*(d/2-.13)]} size={[w,1.8,.26]} color="#A6753F" />
+      <Box at={[s*w*.3,1,-d/2-.03]} size={[.22,1.8,.08]} color="#D2AE60" />
+    </group>)}
+    <Box at={[0,.45,0]} size={[w-.55,.12,d-.55]} color="#D7A34D" />
+    {[-1,0,1].map(x=><mesh key={x} position={[x*1.05,.65,0]} scale={[.65,.25,.6]}><icosahedronGeometry args={[1,1]} /><meshStandardMaterial color="#F4CD68" metalness={.45} roughness={.35} /></mesh>)}
+    <group ref={lid} position={[0,1.95,d/2]}>
+      <Box at={[0,.16,-d/2]} size={[w+.12,.32,d+.12]} color="#B98748" />
+      {[-1,1].map(s=><Box key={s} at={[s*w*.3,.34,-d/2]} size={[.24,.07,d+.14]} color="#D2AE60" />)}
+    </group>
+    <group ref={lock} position={[0,1.72,-d/2-.1]}>
+      <Box at={[0,0,0]} size={[.5,.65,.14]} color="#E2BC60" />
+      <Box at={[0,-.05,-.085]} size={[.07,.19,.03]} color="#56472F" />
+    </group>
+  </>;
+}
+
+export function CabinInterior({ snow, story }: { snow: boolean; story?: RefObject<CabinStory> }) {
   return <group>
     <Box at={[0,-.25,1]} size={[29,.5,33]} color="#B68753" />
     {Array.from({length:33},(_,i)=><Box key={i} at={[0,.015,i-15]} size={[28.7,.035,.035]} color="#91633D" />)}
@@ -130,7 +157,7 @@ export function CabinInterior({ snow }: { snow: boolean }) {
     <Box at={[0,.035,3]} size={[6,.06,12]} color="#778F79" />
     <Box at={[0,.075,3]} size={[5.5,.015,11.5]} color="#8EA088" />
     {[-7,7].map(x=><Window key={x} at={[x,2.8,16.55]} snow={snow} />)}
-    {CABIN_FURNITURE.map(item=><Furniture key={`${item.kind}${item.z}`} item={item} />)}
+    {CABIN_FURNITURE.map(item=><Furniture key={`${item.kind}${item.z}`} item={item} story={story} />)}
     <hemisphereLight args={["#FFE5B5","#B38A60",1.5]} />
   </group>;
 }

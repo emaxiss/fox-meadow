@@ -56,6 +56,15 @@ of the starting clearing. Its compact exterior opens into the spacious interior.
 table, pantry shelves, beds, reading corner, and a storage chest. Roam its
 open aisles and collect **12 fish and 12 acorns**.
 
+**Two cabin residents** take turns wandering and sitting at the dining table.
+Bump into them for a gentle pet and a little heart; they stay friendly until
+**you open the big chest**. Find the small golden key hidden among the furniture,
+then approach the front of the chest and press **E** or tap **Unlock the big chest**.
+Its lid swings open, both residents react, and then they chase you around the
+furniture. Run to the doorway to escape. If caught, you are sent outside with
+your finds intact. The key and open chest persist when you return; a new layout
+resets the chest and residents, and hides the key again.
+
 Return to the indoor doorway and press **E** or tap **Go outside** to reappear
 at the cabin in the same meadow or snowy world. Outdoor scenery, animal state,
 and both collections are preserved for the current expedition. Completing a
@@ -262,7 +271,10 @@ its part scaling (`FoxMotion` in `FoxModel.tsx`).
 
 ## Dev workflow
 
-Development happens on `main` — no PRs or CI for day-to-day iteration.
+Keep the running game on `main`. Build each change on a feature branch in a
+separate Git worktree, with its own installed dependencies and preview port.
+Run tests, lint, build, and browser checks there, then merge the tested branch
+locally into `main` and verify the main server.
 
 ```bash
 npm run dev -- --host
@@ -271,8 +283,6 @@ npm run dev -- --host
 Then open it from any device on the network (Tailscale `http://<tailscale-ip>:5173`
 is stable; the LAN IP can change with DHCP). Vite HMR updates the open page
 instantly.
-
-Run `npm test` and `npm run lint` before pushing.
 
 ## Deployment
 

@@ -21,6 +21,7 @@ export interface Controls {
   runHeld: boolean;
   /** A tap on touch; consumed by the sim on the next frame. */
   jumpQueued: boolean;
+  interactQueued: boolean;
   /** Follow-camera distance multiplier, ZOOM_MIN..ZOOM_MAX (1 = default). */
   zoom: number;
   orbit: Orbit;
@@ -39,6 +40,7 @@ export function createControls(): Controls {
     stick: { x: 0, y: 0, active: false },
     runHeld: false,
     jumpQueued: false,
+    interactQueued: false,
     zoom: 1,
     orbit: { dyaw: 0, pitch: PITCH_DEFAULT },
   };

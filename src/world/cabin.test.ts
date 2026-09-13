@@ -44,7 +44,7 @@ describe("cabin",()=>{
       expect(p.y).toBe(0);
     }
     const table=CABIN_FURNITURE.find(f=>f.kind==="table")!;
-    let p: PlayerState={...CABIN_SPAWN,x:table.x,z:table.z-table.d/2-2};
+    let p: PlayerState={...CABIN_SPAWN,x:table.x+1.5,z:table.z-table.d/2-2};
     for(let i=0;i<120;i++) p=stepPlayer(p,{dx:0,dz:1,run:true},1/60,level);
     expect(p.z).toBeCloseTo(table.z-table.d/2-.6);
   });

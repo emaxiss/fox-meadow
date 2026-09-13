@@ -1,3 +1,5 @@
+import { CabinResidentsScene } from "./CabinResidentsScene";
+import { cabinStatus, stepCabinStory, type CabinStory, type CabinStatus, type CabinEvent } from "./cabinResidents";
 import { CabinExterior, CabinInterior, FishFinds } from "./CabinScene";
 import { nearDoor } from "./cabin";
 import { Suspense, useEffect, useMemo, useRef, type RefObject } from "react";
@@ -578,6 +580,9 @@ export function MeadowAnimal({ animal, kind }: { animal: RefObject<BearState | D
 export interface WorldSnapshot { player: PlayerState; bear: BearState; dog: DogState }
 
 export interface WorldSceneProps {
+  cabinStory?: RefObject<CabinStory>;
+  onCabinStatus?: (status: CabinStatus) => void;
+  onCabinEvent?: (event: CabinEvent) => void;
   snapshot?: RefObject<WorldSnapshot>;
   onDoor?: (near: boolean) => void;
   parts: FoxParts;
@@ -595,9 +600,10 @@ export interface WorldSceneProps {
   onCaught?: (animal: "bear" | "dog") => void;
 }
 
-function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, onBear, onDog, onCaught, snapshot, onDoor }: WorldSceneProps) {
+function Sim({ parts, level, controls: controlsRef, collected, paused, onPickup, onComplete, onBear, onDog, onCaught, snapshot, onDoor, cabinStory: cabinStoryRef, onCabinStatus, onCabinEvent }: WorldSceneProps) {
   const height = level.interior ? () => 0 : groundHeight;
   const lastDoor = useRef(false);
+  const lastCabinStatus = useRef("");
   const ready = useRef(!snapshot);
   const camera = useThree((s) => s.camera);
   const foxGroup = useRef<THREE.Group>(null);
@@ -631,16 +637,16 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
     ready.current = true;
     return () => { if (snapshot.current !== initial) return; snapshot.current = { player: {...player.current}, bear: {...bear.current}, dog: {...dog.current} }; };
   }, [snapshot]);
-  const callbacks = useRef({ onPickup, onComplete, onBear, onDog, onCaught, onDoor });
+  const callbacks = useRef({ onPickup, onComplete, onBear, onDog, onCaught, onDoor, onCabinStatus, onCabinEvent });
   useEffect(() => {
-    callbacks.current = { onPickup, onComplete, onBear, onDog, onCaught, onDoor };
-  }, [onPickup, onComplete, onBear, onDog, onCaught, onDoor]);
+    callbacks.current = { onPickup, onComplete, onBear, onDog, onCaught, onDoor, onCabinStatus, onCabinEvent };
+  }, [onPickup, onComplete, onBear, onDog, onCaught, onDoor, onCabinStatus, onCabinEvent]);
 
   // dev-only: lets a script drop the fox somewhere (screenshots, bug repros)
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     const w = window as unknown as {
-      __meadow?: { teleport: (x: number, z: number, heading?: number) => void; bear: () => BearState; dog: () => DogState; player: () => PlayerState; level: () => Level };
+      __meadow?: { teleport: (x: number, z: number, heading?: number) => void; bear: () => BearState; dog: () => DogState; player: () => PlayerState; level: () => Level; story: () => CabinStory | undefined };
     };
     w.__meadow = {
       teleport: (x, z, heading = player.current.heading) => {
@@ -651,11 +657,12 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
       dog: () => dog.current,
       player: () => player.current,
       level: () => level,
+      story: () => cabinStoryRef?.current,
     };
     return () => {
       delete w.__meadow;
     };
-  }, [level]);
+  }, [level, cabinStoryRef]);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -664,7 +671,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
     let p = player.current;
 
     if (!paused) {
-      const c = readControls(controls.current);
+      const c = readControls(controlsRef.current);
       const mv = toWorldMove(c.x, c.y, camYaw.current);
       // a held key jumps once; release and press again for the next
       const jump = c.jump && !jumpHeld.current;
@@ -675,6 +682,15 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
       if (wasGrounded && !grounded(p)) sfx.jump();
       else if (!wasGrounded && grounded(p)) sfx.land();
 
+      if (level.interior && cabinStoryRef) {
+        const result = stepCabinStory(cabinStoryRef.current,p,dt,level,controlsRef.current.interactQueued);
+        controlsRef.current.interactQueued=false;
+        cabinStoryRef.current=result.story;
+        const status=cabinStatus(result.story,p), signature=JSON.stringify(status);
+        if(signature!==lastCabinStatus.current){lastCabinStatus.current=signature;callbacks.current.onCabinStatus?.(status);}
+        result.events.forEach(event=>callbacks.current.onCabinEvent?.(event));
+        if(result.events.includes("caught")) return;
+      }
       if (!level.interior) {
         // the bear
         const before = bear.current.mode;
@@ -762,8 +778,8 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
 
     // camera: the mouse (or a right-half touch) orbits it round the fox; left
     // alone it eases back behind the fox's heading while the fox moves
-    const orbit = controls.current.orbit;
-    const turn = takeOrbitTurn(controls.current);
+    const orbit = controlsRef.current.orbit;
+    const turn = takeOrbitTurn(controlsRef.current);
     if (turn !== 0) {
       camYaw.current += turn;
       camFreeUntil.current = t + CAM_FREE_SECONDS;
@@ -773,7 +789,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
     }
     // pull in when a crown would swallow the camera; two passes, since
     // shortening for one tree can land the camera in the next
-    let dist = (level.interior ? 20 : CAM_DIST) * controls.current.zoom;
+    let dist = (level.interior ? 20 : CAM_DIST) * controlsRef.current.zoom;
     const pitch = level.interior ? Math.max(.72,orbit.pitch) : orbit.pitch;
     const sy = Math.sin(camYaw.current) * Math.cos(pitch);
     const cy = Math.cos(camYaw.current) * Math.cos(pitch);
@@ -856,6 +872,7 @@ function Sim({ parts, level, controls, collected, paused, onPickup, onComplete, 
         <FoxModel parts={parts} motion={motion} />
       </group>
       <Acorns level={level} collected={collected} />
+      {level.interior && cabinStoryRef && <CabinResidentsScene story={cabinStoryRef} paused={paused} />}
       {level.interior && <FishFinds level={level} collected={collected} />}
       {!level.interior && <MeadowAnimal animal={bear} kind={level.biome === "snow" ? "Polar" : "Bear"} />}
       {!level.interior && level.biome === "meadow" && <MeadowAnimal animal={dog} kind="Dog" />}
@@ -898,7 +915,7 @@ export function WorldScene(props: WorldSceneProps) {
       <hemisphereLight args={[sky, snow ? "#92B4CB" : "#6E9B4E", 0.9]} />
       <directionalLight position={[-20, 12, -16]} intensity={0.35} color="#BFD8E8" />
       <Suspense fallback={null}>
-        {props.level.interior ? <CabinInterior snow={snow} /> : <>
+        {props.level.interior ? <CabinInterior snow={snow} story={props.cabinStory} /> : <>
           <Terrain level={props.level} />
           <Hills snow={snow} />
           {snow && <Snowfall />}

@@ -1,0 +1,32 @@
+[
+  {
+    "biome": "meadow",
+    "mobile": false,
+    "friendlyPet": true,
+    "lockedUntilKey": true,
+    "chaseAndCatch": true,
+    "roundTrip": true,
+    "restart": true,
+    "errors": []
+  },
+  {
+    "biome": "snow",
+    "mobile": false,
+    "friendlyPet": true,
+    "lockedUntilKey": true,
+    "chaseAndCatch": true,
+    "roundTrip": true,
+    "restart": true,
+    "errors": []
+  },
+  {
+    "biome": "snow",
+    "mobile": true,
+    "friendlyPet": true,
+    "lockedUntilKey": true,
+    "chaseAndCatch": true,
+    "roundTrip": true,
+    "restart": true,
+    "errors": []
+  }
+]
