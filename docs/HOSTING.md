@@ -3,7 +3,6 @@
 Where the game could be hosted publicly. Nothing here is a decision. Today it runs
 on a home server (`fox-game` container, port 8080) and in the laptop dev loop.
 
-The repo is private, so GitHub Pages is out (the free plan only serves public repos).
 The game is a static build (`npm run build` → `dist/`), so any static host works.
 
 | Host | Free address | Deploy | Notes |

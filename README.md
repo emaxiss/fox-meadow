@@ -303,9 +303,8 @@ locally into `main` and verify the main server.
 npm run dev -- --host
 ```
 
-Then open it from any device on the network (Tailscale `http://<tailscale-ip>:5173`
-is stable; the LAN IP can change with DHCP). Vite HMR updates the open page
-instantly.
+Then open `http://<your-computer-ip>:5173` from any device on the same network.
+Vite HMR updates the open page instantly.
 
 ## Deployment
 
